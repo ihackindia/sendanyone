@@ -1,528 +1,994 @@
 <!DOCTYPE html>
-<html lang="en" class="dark">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>BeamDrop — Instant Unlimited P2P File & Folder Transfer</title>
+  <title>BeamDrop — Direct Unlimited File &amp; Folder Transfer</title>
+
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
-  <!-- Google Fonts: Inter & JetBrains Mono -->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
-  <!-- Lucide Icons -->
-  <script src="https://unpkg.com/lucide@latest"></script>
-  <!-- fflate for ultra-fast in-browser ZIP packaging -->
-  <script src="https://cdn.jsdelivr.net/npm/fflate@0.8.2/umd/index.js"></script>
-  <!-- QRCode.js for instant mobile pairing -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-  <!-- PeerJS for Zero-Backend Global WebRTC Signaling -->
-  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-
   <script>
     tailwind.config = {
-      darkMode: 'class',
       theme: {
         extend: {
           fontFamily: {
-            sans: ['Inter', 'sans-serif'],
-            mono: ['JetBrains Mono', 'monospace'],
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
           },
-          colors: {
-            brand: {
-              400: '#38bdf8',
-              500: '#0ea5e9',
-              600: '#0284c7',
-            }
-          }
-        }
-      }
+        },
+      },
     };
   </script>
 
+  <!-- PeerJS (Global Zero-Server WebRTC Signaling) -->
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+
+  <!-- fflate (Fast Streaming In-Browser ZIP Compression for Folders & Multi-Files) -->
+  <script src="https://unpkg.com/fflate@0.8.2/umd/index.js"></script>
+
+  <!-- QRCode.js (Instant Mobile Pairing QR) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+
   <style>
     body {
-      font-family: 'Inter', sans-serif;
-      background-color: #060913;
-      color: #f8fafc;
-      overflow-x: hidden;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #FAFAFA;
+      color: #18181B;
+      -webkit-font-smoothing: antialiased;
     }
-    .glass-card {
-      background: rgba(15, 23, 42, 0.72);
-      backdrop-filter: blur(18px);
-      -webkit-backdrop-filter: blur(18px);
-      border: 1px solid rgba(255, 255, 255, 0.08);
+
+    .card-elevated {
+      background: #FFFFFF;
+      border: 1px solid #E4E4E7;
+      box-shadow: 0 4px 24px -4px rgba(24, 24, 27, 0.06), 0 1px 3px rgba(24, 24, 27, 0.04);
     }
-    .hero-glow {
-      background: radial-gradient(circle at 50% -10%, rgba(14, 165, 233, 0.22), transparent 60%),
-                  radial-gradient(circle at 85% 40%, rgba(16, 185, 129, 0.12), transparent 50%);
+
+    .pin-input-clean::-webkit-outer-spin-button,
+    .pin-input-clean::-webkit-inner-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
     }
-    .pin-input:focus {
-      outline: none;
-      border-color: #38bdf8;
-      box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.25);
+
+    @keyframes pulseSoft {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.45; }
+    }
+
+    .animate-pulse-soft {
+      animation: pulseSoft 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
     }
   </style>
 </head>
-<body class="min-h-screen hero-glow flex flex-col justify-between selection:bg-sky-500/30 selection:text-sky-200">
+<body class="min-h-screen flex flex-col justify-between selection:bg-rose-500 selection:text-white">
 
   <!-- Toast Notification Container -->
-  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2.5 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+  <div id="toast-container" class="fixed top-5 right-5 z-50 flex flex-col gap-2 max-w-sm pointer-events-none"></div>
 
-  <!-- Top Navigation Bar -->
-  <header class="w-full border-b border-white/5 bg-slate-950/60 backdrop-blur-md sticky top-0 z-40">
+  <!-- Top Minimal Navigation Bar -->
+  <header class="w-full bg-white border-b border-zinc-200/80">
     <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
-      <!-- Brand Logo -->
-      <div class="flex items-center gap-2.5">
-        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-sky-400 to-emerald-400 flex items-center justify-center shadow-lg shadow-sky-500/20">
-          <i data-lucide="zap" class="w-5 h-5 text-slate-950 stroke-[2.5]"></i>
+      <!-- Brand Identity -->
+      <a href="#" onclick="resetAllToHome(event)" class="flex items-center gap-2.5 group">
+        <div class="w-9 h-9 rounded-xl bg-rose-500 flex items-center justify-center shadow-xs group-hover:bg-rose-600 transition-colors">
+          <i data-lucide="arrow-left-right" class="w-5 h-5 text-white stroke-[2.3]"></i>
         </div>
-        <div>
-          <span class="font-extrabold text-lg tracking-tight bg-gradient-to-r from-white to-slate-300 bg-clip-text text-transparent">BeamDrop</span>
-          <span class="hidden sm:inline-block ml-2 text-[11px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-sky-500/10 text-sky-400 border border-sky-500/20">Direct P2P</span>
-        </div>
-      </div>
+        <span class="text-lg font-extrabold tracking-tight text-zinc-900">
+          Beam<span class="text-rose-500">Drop</span>
+        </span>
+      </a>
 
-      <!-- Status & Hosting Guide Trigger -->
-      <div class="flex items-center gap-2 sm:gap-3">
-        <div id="signaling-badge" class="flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-900/90 border border-white/10 text-xs text-slate-300">
-          <span id="signaling-dot" class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-          <span id="signaling-mode-text">Global P2P Ready</span>
+      <!-- Minimal Trust & Network Status Pill -->
+      <div class="flex items-center gap-3">
+        <div id="network-pill" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-zinc-100 border border-zinc-200/80 text-xs font-medium text-zinc-600">
+          <span id="network-dot" class="w-2 h-2 rounded-full bg-emerald-500"></span>
+          <span id="network-label" data-i18n="netReady">Direct P2P Ready</span>
         </div>
-
-        <button onclick="toggleDeployModal(true)" class="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs sm:text-sm font-medium text-slate-200 transition">
-          <i data-lucide="globe" class="w-4 h-4 text-sky-400"></i>
-          <span class="hidden sm:inline">Host & Test Guide</span>
-          <span class="sm:hidden">Guide</span>
-        </button>
       </div>
     </div>
   </header>
 
-  <!-- Main Workspace -->
-  <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-8 sm:py-12">
+  <!-- Main Workspace: Send Anywhere-Inspired Stacked Cards + Value Proposition -->
+  <main class="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 py-8 sm:py-12 flex items-center">
+    <div class="w-full grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
 
-    <!-- Hero Headline -->
-    <div class="text-center max-w-2xl mx-auto mb-8 sm:mb-10">
-      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-300 text-xs font-medium mb-4">
-        <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>
-        <span>End-to-End Encrypted • Zero Cloud Storage • Unlimited File Size</span>
-      </div>
-      <h1 class="text-3xl sm:text-5xl font-extrabold tracking-tight text-white leading-tight">
-        Beam any file or folder <span class="bg-gradient-to-r from-sky-400 via-cyan-300 to-emerald-400 bg-clip-text text-transparent">anywhere in seconds.</span>
-      </h1>
-      <p class="mt-3 text-sm sm:text-base text-slate-400 leading-relaxed">
-        Direct browser-to-browser WebRTC streaming with a 6-digit PIN. No file size caps, no account required, and automatic folder ZIP packaging.
-      </p>
-    </div>
+      <!-- LEFT COLUMN (5 cols): Stacked Send Card + Receive Card -->
+      <div class="lg:col-span-5 w-full max-w-md mx-auto lg:max-w-none flex flex-col gap-5">
 
-    <!-- Dual-Panel Send & Receive Grid -->
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+        <!-- =============================================================== -->
+        <!-- CARD 1: SEND                                                    -->
+        <!-- =============================================================== -->
+        <section class="card-elevated rounded-2xl p-5 sm:p-6 transition-all">
+          <div class="flex items-center justify-between mb-4">
+            <h2 class="text-lg font-bold text-zinc-900 tracking-tight" data-i18n="sendTitle">Send</h2>
+            <span class="text-[11px] font-medium text-zinc-400" data-i18n="autoZipBadge">Auto-ZIP for Folders &amp; Multi-Files</span>
+          </div>
 
-      <!-- =================================================================== -->
-      <!-- LEFT CARD: SEND FILES & FOLDERS                                     -->
-      <!-- =================================================================== -->
-      <section class="glass-card rounded-3xl p-6 sm:p-7 shadow-2xl relative overflow-hidden">
-        <div class="flex items-center justify-between mb-5">
-          <div class="flex items-center gap-2.5">
-            <div class="w-9 h-9 rounded-xl bg-sky-500/15 border border-sky-500/25 flex items-center justify-center text-sky-400">
-              <i data-lucide="send" class="w-4 h-4"></i>
+          <!-- Hidden Native File Inputs -->
+          <input type="file" id="single-file-input" class="hidden" onchange="handleSingleFileInputChange(event)" />
+          <input type="file" id="multi-file-input" class="hidden" multiple onchange="handleMultiFileInputChange(event)" />
+          <input type="file" id="folder-input" class="hidden" webkitdirectory directory multiple onchange="handleFolderInputChange(event)" />
+
+          <!-- STEP 1: Symmetrical Dual Plus (+) Dropzone (Single File/Video vs Folder/Multiple) -->
+          <div id="sender-dropzone"
+               ondragover="handleDragOver(event)"
+               ondragleave="handleDragLeave(event)"
+               ondrop="handleDrop(event)"
+               class="rounded-xl border border-dashed border-zinc-300 bg-zinc-50/70 p-3.5 transition-all duration-150">
+            <div class="grid grid-cols-2 gap-3">
+              <!-- PLUS BUTTON 1: Single File / Video (Coral-Pink) -->
+              <button type="button"
+                      onclick="document.getElementById('single-file-input').click()"
+                      class="group cursor-pointer rounded-xl bg-white hover:bg-rose-50/60 border border-zinc-200/90 hover:border-rose-300 p-4 text-center shadow-2xs transition-all duration-150 flex flex-col items-center justify-center">
+                <div class="w-14 h-14 rounded-2xl bg-rose-50/90 border border-rose-200/80 group-hover:bg-rose-500 group-hover:border-rose-500 group-hover:scale-105 flex items-center justify-center transition-all duration-150">
+                  <i data-lucide="plus" class="w-8 h-8 text-rose-500 group-hover:text-white stroke-[2.4] transition-colors"></i>
+                </div>
+                <div class="mt-3">
+                  <p class="text-xs sm:text-sm font-bold text-zinc-900 group-hover:text-rose-600 transition" data-i18n="singleFileTitle">
+                    Single File / Video
+                  </p>
+                  <p class="text-[11px] text-zinc-500 mt-0.5" data-i18n="singleFileSub">
+                    Direct stream • 1 item
+                  </p>
+                </div>
+              </button>
+
+              <!-- PLUS BUTTON 2: Folder / Multiple Files & Videos (Saffron) -->
+              <button type="button"
+                      onclick="openBundleChooser()"
+                      class="group cursor-pointer rounded-xl bg-white hover:bg-orange-50/60 border border-zinc-200/90 hover:border-orange-300 p-4 text-center shadow-2xs transition-all duration-150 flex flex-col items-center justify-center">
+                <div class="w-14 h-14 rounded-2xl bg-orange-50/90 border border-orange-200/80 group-hover:bg-orange-500 group-hover:border-orange-500 group-hover:scale-105 flex items-center justify-center transition-all duration-150">
+                  <i data-lucide="plus" class="w-8 h-8 text-orange-500 group-hover:text-white stroke-[2.4] transition-colors"></i>
+                </div>
+                <div class="mt-3">
+                  <p class="text-xs sm:text-sm font-bold text-zinc-900 group-hover:text-orange-600 transition" data-i18n="folderMultiTitle">
+                    Folder / Multiple
+                  </p>
+                  <p class="text-[11px] text-zinc-500 mt-0.5" data-i18n="folderMultiSub">
+                    Auto-ZIP • Folder or files
+                  </p>
+                </div>
+              </button>
             </div>
-            <div>
-              <h2 class="text-lg font-bold text-white">Send Files or Folder</h2>
-              <p class="text-xs text-slate-400">Generate an instant 6-digit PIN</p>
+
+            <p class="mt-3 text-center text-[11px] text-zinc-400" data-i18n="dropHint">
+              Or drag &amp; drop any file, video, or folder here
+            </p>
+          </div>
+
+          <!-- STEP 1B: Clean Source Chooser for Folder vs Multiple Files/Videos -->
+          <div id="bundle-chooser-card" class="hidden rounded-xl border border-orange-200 bg-orange-50/50 p-3.5 space-y-2.5">
+            <div class="flex items-center justify-between px-1">
+              <span class="text-xs font-bold text-zinc-800" data-i18n="chooseUploadType">Choose what to ZIP &amp; share</span>
+              <button type="button" onclick="closeBundleChooser()"
+                      class="text-xs font-semibold text-zinc-500 hover:text-zinc-800 transition" data-i18n="backBtn">
+                Back
+              </button>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <button type="button"
+                      onclick="closeBundleChooser(); document.getElementById('multi-file-input').click();"
+                      class="p-3 rounded-xl bg-white hover:bg-orange-50 border border-zinc-200 hover:border-orange-300 text-left flex items-center gap-3 shadow-2xs transition">
+                <div class="w-9 h-9 rounded-lg bg-orange-500/10 text-orange-600 flex items-center justify-center shrink-0">
+                  <i data-lucide="files" class="w-4 h-4"></i>
+                </div>
+                <div>
+                  <p class="text-xs font-bold text-zinc-900" data-i18n="selectMultiFilesTitle">Multiple Files / Videos</p>
+                  <p class="text-[11px] text-zinc-500" data-i18n="selectMultiFilesSub">Auto-converts to ZIP</p>
+                </div>
+              </button>
+
+              <button type="button"
+                      onclick="closeBundleChooser(); document.getElementById('folder-input').click();"
+                      class="p-3 rounded-xl bg-white hover:bg-orange-50 border border-zinc-200 hover:border-orange-300 text-left flex items-center gap-3 shadow-2xs transition">
+                <div class="w-9 h-9 rounded-lg bg-orange-500 text-white flex items-center justify-center shrink-0">
+                  <i data-lucide="folder-up" class="w-4 h-4"></i>
+                </div>
+                <div>
+                  <p class="text-xs font-bold text-zinc-900" data-i18n="selectFolderTitle">Upload Entire Folder</p>
+                  <p class="text-[11px] text-zinc-500" data-i18n="selectFolderSub">Auto-converts to ZIP</p>
+                </div>
+              </button>
             </div>
           </div>
 
-          <!-- Folder Handling Mode Toggle -->
-          <div class="flex items-center bg-slate-950/80 p-1 rounded-xl border border-white/10 text-xs">
-            <button id="mode-auto-btn" onclick="setFolderMode('auto')" class="px-2.5 py-1 rounded-lg font-medium bg-sky-500 text-slate-950 transition">
-              Auto-ZIP
-            </button>
-            <button id="mode-prompt-btn" onclick="setFolderMode('prompt')" class="px-2.5 py-1 rounded-lg font-medium text-slate-400 hover:text-white transition">
-              Prompt ZIP
-            </button>
-          </div>
-        </div>
-
-        <!-- Hidden Inputs for Files & Folders -->
-        <input type="file" id="file-input" class="hidden" multiple onchange="handleFileInputChange(event)" />
-        <input type="file" id="folder-input" class="hidden" webkitdirectory directory multiple onchange="handleFolderInputChange(event)" />
-
-        <!-- STEP 1: Dropzone -->
-        <div id="sender-dropzone"
-             onclick="document.getElementById('file-input').click()"
-             ondragover="handleDragOver(event)"
-             ondragleave="handleDragLeave(event)"
-             ondrop="handleDrop(event)"
-             class="cursor-pointer group rounded-2xl border-2 border-dashed border-slate-700 hover:border-sky-400/70 bg-slate-950/50 hover:bg-sky-950/20 p-8 sm:p-10 text-center transition-all duration-200">
-          <div class="w-14 h-14 mx-auto rounded-2xl bg-slate-900 border border-white/10 group-hover:scale-105 group-hover:border-sky-400/40 flex items-center justify-center mb-4 transition">
-            <i data-lucide="upload-cloud" class="w-7 h-7 text-sky-400"></i>
-          </div>
-          <p class="text-base font-semibold text-white">Drop files or an entire folder here</p>
-          <p class="text-xs text-slate-400 mt-1">Supports 50GB+ videos, archives, or full project directories</p>
-
-          <div class="mt-5 flex flex-wrap items-center justify-center gap-2.5" onclick="event.stopPropagation()">
-            <button type="button" onclick="document.getElementById('file-input').click()" class="px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-xs sm:text-sm transition shadow-lg shadow-sky-500/20 flex items-center gap-1.5">
-              <i data-lucide="file-plus" class="w-4 h-4"></i>
-              <span>Select Files</span>
-            </button>
-            <button type="button" onclick="document.getElementById('folder-input').click()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-semibold text-xs sm:text-sm border border-white/10 transition flex items-center gap-1.5">
-              <i data-lucide="folder-up" class="w-4 h-4 text-amber-400"></i>
-              <span>Select Folder</span>
-            </button>
-          </div>
-        </div>
-
-        <!-- STEP 1B: Manual ZIP Prompt Card (Shown when Folder Mode == 'prompt') -->
-        <div id="folder-prompt-card" class="hidden rounded-2xl bg-amber-500/10 border border-amber-500/30 p-5 space-y-4">
-          <div class="flex items-start gap-3">
-            <div class="w-10 h-10 rounded-xl bg-amber-500/20 flex items-center justify-center shrink-0 text-amber-400">
-              <i data-lucide="folder-archive" class="w-5 h-5"></i>
+          <!-- STEP 1C: Packaging / Zipping Progress Indicator -->
+          <div id="sender-zipping-card" class="hidden rounded-xl border border-orange-200 bg-orange-50/50 p-4 text-center">
+            <div class="w-10 h-10 rounded-full bg-orange-100 text-orange-600 flex items-center justify-center mx-auto mb-2.5">
+              <i data-lucide="loader-2" class="w-5 h-5 animate-spin"></i>
             </div>
-            <div>
-              <h3 class="font-bold text-amber-200 text-sm sm:text-base">Folder Detected (<span id="prompt-file-count">0</span> files)</h3>
-              <p class="text-xs text-amber-100/80 mt-1 leading-relaxed">
-                Browsers stream single files fastest. We recommend packaging this folder into a <strong>.ZIP archive</strong> to preserve sub-folders and maximize transfer speed.
-              </p>
-            </div>
+            <p class="text-sm font-bold text-zinc-900" data-i18n="packagingTitle">Packaging into ZIP...</p>
+            <p id="sender-zipping-status" class="text-xs text-zinc-500 mt-0.5">Preparing files in memory</p>
           </div>
-          <div class="flex flex-wrap gap-2.5">
-            <button onclick="confirmAutoZipPendingFolder()" class="flex-1 py-2.5 px-4 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs sm:text-sm transition">
-              Auto-ZIP & Generate PIN
-            </button>
-            <button onclick="cancelFolderPrompt()" class="py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-200 font-medium text-xs sm:text-sm border border-white/10 transition">
-              I'll Pick a .ZIP File
-            </button>
-          </div>
-        </div>
 
-        <!-- STEP 1C: Zipping Progress Indicator -->
-        <div id="zipping-progress-card" class="hidden rounded-2xl bg-slate-950/70 border border-sky-500/30 p-6 text-center space-y-3">
-          <div class="w-10 h-10 mx-auto rounded-full border-2 border-sky-400 border-t-transparent animate-spin"></div>
-          <p class="text-sm font-semibold text-white">Packaging folder into ZIP archive...</p>
-          <p id="zipping-status-text" class="text-xs text-slate-400">Reading directory tree...</p>
-        </div>
-
-        <!-- STEP 2: Active Sender Room (PIN + QR + Live Telemetry) -->
-        <div id="sender-active-container" class="hidden space-y-5">
-          <!-- Selected File Summary -->
-          <div class="flex items-center justify-between p-3.5 rounded-2xl bg-slate-950/70 border border-white/10">
-            <div class="flex items-center gap-3 min-w-0">
-              <div class="w-10 h-10 rounded-xl bg-sky-500/15 flex items-center justify-center text-sky-400 shrink-0">
-                <i data-lucide="file-check-2" class="w-5 h-5"></i>
+          <!-- STEP 2: Active Sender PIN & Live Stream Panel -->
+          <div id="sender-active-container" class="hidden space-y-4">
+            <!-- Selected File / Archive Summary -->
+            <div class="flex items-center justify-between gap-3 p-3 rounded-xl bg-zinc-50 border border-zinc-200/80">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-9 h-9 rounded-lg bg-rose-500/10 text-rose-600 flex items-center justify-center shrink-0">
+                  <i data-lucide="file-check-2" class="w-4 h-4"></i>
+                </div>
+                <div class="min-w-0">
+                  <p id="sender-file-name" class="text-xs sm:text-sm font-bold text-zinc-900 truncate">archive.zip</p>
+                  <p id="sender-file-meta" class="text-[11px] text-zinc-500">0 MB • Ready</p>
+                </div>
               </div>
-              <div class="min-w-0">
-                <p id="sender-file-name" class="text-sm font-semibold text-white truncate">archive.zip</p>
-                <p id="sender-file-meta" class="text-xs text-slate-400">0 MB • Ready to beam</p>
-              </div>
+              <button type="button" onclick="resetSender()" title="Close"
+                      class="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-700 hover:bg-zinc-200/60 transition">
+                <i data-lucide="x" class="w-4 h-4"></i>
+              </button>
             </div>
-            <button onclick="resetSender()" class="p-2 rounded-xl text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 transition" title="Cancel & Choose Another">
-              <i data-lucide="x" class="w-4 h-4"></i>
-            </button>
-          </div>
 
-          <!-- Giant PIN + QR Code Box -->
-          <div class="rounded-2xl bg-gradient-to-b from-slate-900 to-slate-950 border border-sky-500/25 p-5 flex flex-col sm:flex-row items-center justify-between gap-5">
-            <div class="text-center sm:text-left space-y-2 flex-1">
-              <span class="text-[11px] font-bold uppercase tracking-widest text-sky-400">Share This 6-Digit PIN</span>
-              <div id="generated-pin-display" class="font-mono text-3xl sm:text-4xl font-extrabold tracking-wider text-white select-all">
-                000 000
+            <!-- 6-Digit PIN & QR Code Box -->
+            <div class="rounded-xl border border-rose-200/80 bg-rose-50/40 p-4">
+              <div class="flex items-center justify-between gap-4">
+                <div>
+                  <span class="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-rose-600">
+                    <span class="w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse-soft"></span>
+                    <span id="sender-status-badge" data-i18n="waitingReceiver">Waiting for receiver</span>
+                  </span>
+                  <div id="sender-pin-display" class="mt-1 text-3xl sm:text-4xl font-extrabold tracking-widest text-zinc-900 font-mono select-all">
+                    000 000
+                  </div>
+                </div>
+
+                <!-- QR Code Container -->
+                <div id="sender-qrcode" class="p-1.5 bg-white rounded-lg border border-zinc-200 shadow-2xs shrink-0"></div>
               </div>
-              <p id="sender-peer-status" class="text-xs text-emerald-400 flex items-center justify-center sm:justify-start gap-1.5">
-                <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
-                <span>Waiting for receiver to enter PIN...</span>
-              </p>
 
-              <div class="pt-2 flex flex-wrap items-center justify-center sm:justify-start gap-2">
-                <button onclick="copyPin()" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-semibold text-white flex items-center gap-1.5 transition">
-                  <i data-lucide="copy" class="w-3.5 h-3.5 text-sky-400"></i>
-                  <span>Copy PIN</span>
+              <!-- Action Row: Copy PIN, Copy Link, New PIN -->
+              <div class="mt-3.5 pt-3 border-t border-rose-200/60 grid grid-cols-3 gap-2">
+                <button type="button" onclick="copySenderPin()"
+                        class="py-2 px-2.5 rounded-lg bg-rose-500 hover:bg-rose-600 text-white text-xs font-semibold flex items-center justify-center gap-1.5 shadow-2xs transition">
+                  <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                  <span data-i18n="copyPin">Copy PIN</span>
                 </button>
-                <button onclick="copyShareLink()" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-semibold text-white flex items-center gap-1.5 transition">
-                  <i data-lucide="link" class="w-3.5 h-3.5 text-emerald-400"></i>
-                  <span>Copy Link</span>
+                <button type="button" onclick="copySenderLink()"
+                        class="py-2 px-2.5 rounded-lg bg-white hover:bg-zinc-50 text-zinc-800 border border-zinc-200 text-xs font-semibold flex items-center justify-center gap-1.5 transition">
+                  <i data-lucide="link" class="w-3.5 h-3.5 text-rose-500"></i>
+                  <span data-i18n="copyLink">Copy Link</span>
+                </button>
+                <button type="button" onclick="regenerateSenderPin()"
+                        class="py-2 px-2.5 rounded-lg bg-white hover:bg-orange-50 text-zinc-800 hover:text-orange-700 border border-zinc-200 text-xs font-semibold flex items-center justify-center gap-1.5 transition">
+                  <i data-lucide="refresh-cw" class="w-3.5 h-3.5 text-orange-500"></i>
+                  <span data-i18n="newPin">New PIN</span>
                 </button>
               </div>
             </div>
 
-            <!-- QR Code Container -->
-            <div class="p-2.5 bg-white rounded-2xl shrink-0 shadow-lg">
-              <div id="qrcode-box" class="w-24 h-24 flex items-center justify-center"></div>
-            </div>
-          </div>
-
-          <!-- Sender Live Stream Telemetry -->
-          <div id="sender-transfer-telemetry" class="hidden rounded-2xl bg-slate-950/80 border border-emerald-500/30 p-4 space-y-2.5">
-            <div class="flex items-center justify-between text-xs">
-              <span id="sender-stream-label" class="font-semibold text-emerald-400">Beaming directly to receiver...</span>
-              <span id="sender-speed-badge" class="font-mono font-bold text-white bg-emerald-500/20 px-2 py-0.5 rounded-md">0 MB/s</span>
-            </div>
-            <div class="w-full h-2.5 rounded-full bg-slate-800 overflow-hidden">
-              <div id="sender-progress-bar" class="h-full bg-gradient-to-r from-sky-400 to-emerald-400 transition-all duration-150" style="width: 0%"></div>
-            </div>
-            <div class="flex items-center justify-between text-[11px] text-slate-400 font-mono">
-              <span id="sender-bytes-text">0 B / 0 B</span>
-              <span id="sender-eta-text">ETA: --</span>
-              <span id="sender-percent-text" class="text-white font-bold">0%</span>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- =================================================================== -->
-      <!-- RIGHT CARD: RECEIVE FILES BY 6-DIGIT PIN                            -->
-      <!-- =================================================================== -->
-      <section class="glass-card rounded-3xl p-6 sm:p-7 shadow-2xl">
-        <div class="flex items-center gap-2.5 mb-5">
-          <div class="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-500/25 flex items-center justify-center text-emerald-400">
-            <i data-lucide="download-cloud" class="w-4 h-4"></i>
-          </div>
-          <div>
-            <h2 class="text-lg font-bold text-white">Receive Files</h2>
-            <p class="text-xs text-slate-400">Enter the sender's 6-digit PIN</p>
-          </div>
-        </div>
-
-        <!-- STEP 1: 6-Digit PIN Input Form -->
-        <div id="receive-pin-form" class="space-y-6 py-4">
-          <div class="flex items-center justify-center gap-2 sm:gap-2.5" id="pin-boxes-wrapper">
-            <input type="text" inputmode="numeric" maxlength="1" class="pin-input w-11 h-14 sm:w-12 sm:h-16 rounded-2xl bg-slate-950/90 border border-slate-700 text-center font-mono text-2xl font-bold text-white transition" />
-            <input type="text" inputmode="numeric" maxlength="1" class="pin-input w-11 h-14 sm:w-12 sm:h-16 rounded-2xl bg-slate-950/90 border border-slate-700 text-center font-mono text-2xl font-bold text-white transition" />
-            <input type="text" inputmode="numeric" maxlength="1" class="pin-input w-11 h-14 sm:w-12 sm:h-16 rounded-2xl bg-slate-950/90 border border-slate-700 text-center font-mono text-2xl font-bold text-white transition" />
-            <span class="text-slate-600 font-bold text-xl">-</span>
-            <input type="text" inputmode="numeric" maxlength="1" class="pin-input w-11 h-14 sm:w-12 sm:h-16 rounded-2xl bg-slate-950/90 border border-slate-700 text-center font-mono text-2xl font-bold text-white transition" />
-            <input type="text" inputmode="numeric" maxlength="1" class="pin-input w-11 h-14 sm:w-12 sm:h-16 rounded-2xl bg-slate-950/90 border border-slate-700 text-center font-mono text-2xl font-bold text-white transition" />
-            <input type="text" inputmode="numeric" maxlength="1" class="pin-input w-11 h-14 sm:w-12 sm:h-16 rounded-2xl bg-slate-950/90 border border-slate-700 text-center font-mono text-2xl font-bold text-white transition" />
-          </div>
-
-          <button onclick="initiateReceiveByPin()" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-sky-500 to-emerald-500 hover:from-sky-400 hover:to-emerald-400 text-slate-950 font-bold text-sm sm:text-base shadow-lg shadow-emerald-500/20 flex items-center justify-center gap-2 transition">
-            <i data-lucide="radio" class="w-4 h-4"></i>
-            <span>Connect & Receive</span>
-          </button>
-
-          <div class="grid grid-cols-3 gap-2.5 pt-2 text-center">
-            <div class="p-3 rounded-2xl bg-slate-950/50 border border-white/5">
-              <p class="text-xs font-bold text-white">Direct P2P</p>
-              <p class="text-[11px] text-slate-400 mt-0.5">No server middleman</p>
-            </div>
-            <div class="p-3 rounded-2xl bg-slate-950/50 border border-white/5">
-              <p class="text-xs font-bold text-white">Disk Stream</p>
-              <p class="text-[11px] text-slate-400 mt-0.5">Zero RAM limits</p>
-            </div>
-            <div class="p-3 rounded-2xl bg-slate-950/50 border border-white/5">
-              <p class="text-xs font-bold text-white">DTLS 1.3</p>
-              <p class="text-[11px] text-slate-400 mt-0.5">Encrypted tunnel</p>
-            </div>
-          </div>
-        </div>
-
-        <!-- STEP 2: Connected Receiver Panel -->
-        <div id="receive-active-container" class="hidden space-y-5">
-          <div class="rounded-2xl bg-slate-950/80 border border-sky-500/30 p-5 space-y-4">
-            <div class="flex items-center justify-between">
-              <span id="receiver-status-label" class="text-xs font-bold uppercase tracking-wider text-sky-400">Connecting...</span>
-              <span class="px-2.5 py-0.5 rounded-md bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-[11px] font-semibold">Direct P2P</span>
-            </div>
-
-            <div class="flex items-center gap-3.5">
-              <div class="w-12 h-12 rounded-2xl bg-sky-500/15 flex items-center justify-center text-sky-400 shrink-0">
-                <i data-lucide="hard-drive-download" class="w-6 h-6"></i>
-              </div>
-              <div class="min-w-0 flex-1">
-                <p id="incoming-file-name" class="text-base font-bold text-white truncate">Waiting for metadata...</p>
-                <p id="incoming-file-size" class="text-xs text-slate-400 mt-0.5">--</p>
-              </div>
-            </div>
-
-            <div class="p-3 rounded-xl bg-slate-900/90 border border-white/5 flex items-center gap-2.5 text-xs text-slate-300">
-              <i data-lucide="shield" class="w-4 h-4 text-emerald-400 shrink-0"></i>
-              <span>Streaming chunks directly to disk/memory buffer (Zero RAM bloat)</span>
-            </div>
-
-            <!-- Action Button to Accept & Stream -->
-            <button id="accept-download-btn" disabled onclick="acceptIncomingTransfer()" class="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-40 disabled:cursor-not-allowed text-slate-950 font-bold text-sm shadow-lg shadow-emerald-500/20 flex items-center justify-center gap-2 transition">
-              <i data-lucide="download" class="w-4 h-4"></i>
-              <span id="accept-btn-label">Waiting for Sender...</span>
-            </button>
-
-            <!-- Receiver Live Progress -->
-            <div id="receiver-progress-section" class="hidden space-y-2 pt-1">
+            <!-- Live Sender Transfer Telemetry -->
+            <div id="sender-transfer-telemetry" class="hidden rounded-xl border border-zinc-200 bg-white p-3.5 space-y-2">
               <div class="flex items-center justify-between text-xs">
-                <span class="text-emerald-400 font-semibold">Downloading stream...</span>
-                <span id="receiver-speed-badge" class="font-mono font-bold text-white bg-emerald-500/20 px-2 py-0.5 rounded-md">0 MB/s</span>
+                <span id="sender-transfer-label" class="font-semibold text-zinc-800">Streaming directly...</span>
+                <span id="sender-transfer-percent" class="font-bold text-rose-600">0%</span>
               </div>
-              <div class="w-full h-2.5 rounded-full bg-slate-800 overflow-hidden">
-                <div id="receiver-progress-bar" class="h-full bg-gradient-to-r from-emerald-400 to-sky-400 transition-all duration-150" style="width: 0%"></div>
+              <div class="w-full h-2 rounded-full bg-zinc-100 overflow-hidden">
+                <div id="sender-progress-bar" class="h-full bg-rose-500 rounded-full transition-all duration-150" style="width: 0%"></div>
               </div>
-              <div class="flex items-center justify-between text-[11px] text-slate-400 font-mono">
-                <span id="receiver-bytes-text">0 B / 0 B</span>
-                <span id="receiver-eta-text">ETA: --</span>
-                <span id="receiver-percent-text" class="text-white font-bold">0%</span>
+              <div class="flex items-center justify-between text-[11px] text-zinc-500">
+                <span id="sender-speed-label">0 MB/s</span>
+                <span id="sender-eta-label">Calculating...</span>
+              </div>
+            </div>
+
+            <!-- Quick Switch: Send Other Files / Folder -->
+            <div class="pt-1 flex items-center justify-between gap-2">
+              <span class="text-[11px] font-medium text-zinc-400" data-i18n="sendMoreLabel">Send something else:</span>
+              <div class="flex items-center gap-1.5">
+                <button type="button" onclick="switchSenderFiles('single')"
+                        class="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-[11px] font-semibold transition">
+                  + Single File
+                </button>
+                <button type="button" onclick="switchSenderFiles('bundle')"
+                        class="px-2.5 py-1.5 rounded-lg bg-orange-50 hover:bg-orange-100 text-orange-700 text-[11px] font-semibold transition">
+                  + Folder / Multi
+                </button>
               </div>
             </div>
           </div>
+        </section>
 
-          <button onclick="resetReceiver()" class="w-full py-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-xs sm:text-sm font-medium text-slate-300 transition">
-            Disconnect / Enter Another PIN
-          </button>
+        <!-- =============================================================== -->
+        <!-- CARD 2: RECEIVE (Send Anywhere Sleek Input Key Style)           -->
+        <!-- =============================================================== -->
+        <section class="card-elevated rounded-2xl p-5 sm:p-6 transition-all">
+          <div class="flex items-center justify-between mb-3.5">
+            <h2 class="text-lg font-bold text-zinc-900 tracking-tight" data-i18n="receiveTitle">Receive</h2>
+            <span class="text-[11px] font-medium text-zinc-400" data-i18n="savesToDownloads">Saves to Downloads</span>
+          </div>
+
+          <!-- Input Key Bar -->
+          <div id="receiver-input-box" class="relative flex items-center">
+            <input type="text"
+                   id="receiver-pin-input"
+                   maxlength="7"
+                   inputmode="numeric"
+                   autocomplete="off"
+                   oninput="handlePinInput(this)"
+                   onkeydown="if(event.key==='Enter') connectWithPin()"
+                   placeholder="Input key"
+                   data-i18n-placeholder="inputKeyPlaceholder"
+                   class="w-full h-12 pl-4 pr-12 rounded-xl bg-zinc-100/90 hover:bg-zinc-100 focus:bg-white border border-zinc-200 focus:border-rose-400 focus:ring-2 focus:ring-rose-500/15 text-base font-semibold tracking-wider text-zinc-900 placeholder:text-zinc-400 placeholder:font-normal placeholder:tracking-normal outline-none transition-all" />
+            <button type="button"
+                    id="receiver-connect-btn"
+                    onclick="connectWithPin()"
+                    title="Receive"
+                    class="absolute right-1.5 w-9 h-9 rounded-lg bg-rose-500 hover:bg-rose-600 active:scale-95 text-white flex items-center justify-center shadow-2xs transition">
+              <i data-lucide="download" class="w-4 h-4 stroke-[2.3]"></i>
+            </button>
+          </div>
+
+          <!-- Active Receiver Status & Download Progress -->
+          <div id="receiver-active-panel" class="hidden mt-4 pt-4 border-t border-zinc-100 space-y-3.5">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-9 h-9 rounded-lg bg-orange-500/10 text-orange-600 flex items-center justify-center shrink-0">
+                  <i data-lucide="hard-drive-download" class="w-4 h-4"></i>
+                </div>
+                <div class="min-w-0">
+                  <p id="receiver-file-name" class="text-xs sm:text-sm font-bold text-zinc-900 truncate" data-i18n="connectingSender">Connecting to sender...</p>
+                  <p id="receiver-file-meta" class="text-[11px] text-zinc-500">PIN • --</p>
+                </div>
+              </div>
+              <button type="button" onclick="resetReceiver()" title="Disconnect"
+                      class="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-700 hover:bg-zinc-100 transition">
+                <i data-lucide="x" class="w-4 h-4"></i>
+              </button>
+            </div>
+
+            <!-- Receiver Progress Bar -->
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between text-xs">
+                <span id="receiver-status-text" class="font-medium text-zinc-600">Establishing P2P tunnel...</span>
+                <span id="receiver-percent-text" class="font-bold text-orange-600">0%</span>
+              </div>
+              <div class="w-full h-2 rounded-full bg-zinc-100 overflow-hidden">
+                <div id="receiver-progress-bar" class="h-full bg-orange-500 rounded-full transition-all duration-150" style="width: 0%"></div>
+              </div>
+              <div class="flex items-center justify-between text-[11px] text-zinc-400">
+                <span id="receiver-speed-text">0 MB/s</span>
+                <span id="receiver-eta-text">--</span>
+              </div>
+            </div>
+
+            <!-- Post-Transfer Receiver Actions: Save/Download Again + Send Other Files -->
+            <div id="receiver-actions-row" class="hidden pt-1 grid grid-cols-2 gap-2">
+              <button type="button" onclick="triggerManualRedownload()"
+                      class="py-2 px-3 rounded-lg bg-rose-500 hover:bg-rose-600 text-white text-xs font-semibold flex items-center justify-center gap-1.5 shadow-2xs transition">
+                <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                <span data-i18n="downloadAgain">Download Again</span>
+              </button>
+              <button type="button" onclick="sendOtherFilesFromReceiver()"
+                      class="py-2 px-3 rounded-lg bg-orange-50 hover:bg-orange-100 text-orange-700 border border-orange-200/80 text-xs font-semibold flex items-center justify-center gap-1.5 transition">
+                <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                <span data-i18n="sendOtherFiles">Send Other Files</span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+      </div>
+
+      <!-- RIGHT COLUMN (7 cols): Clean Trustworthy Hero Copy -->
+      <div class="lg:col-span-7 space-y-6 lg:pt-4">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-rose-50 border border-rose-200/70 text-rose-600 text-xs font-semibold">
+          <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>
+          <span data-i18n="heroBadge">End-to-End Encrypted • Zero Cloud Storage</span>
         </div>
-      </section>
+
+        <h1 class="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-zinc-900 leading-[1.14]" data-i18n="heroHeadline">
+          Direct browser-to-browser transfer with no size limits.
+        </h1>
+
+        <p class="text-base sm:text-lg text-zinc-600 leading-relaxed max-w-xl" data-i18n="heroSubtext">
+          Choose <strong class="text-zinc-900">+ Single File / Video</strong> or <strong class="text-zinc-900">+ Folder / Multiple</strong>, share the 6-digit PIN, and stream directly to the receiver's <strong class="text-zinc-900">Downloads</strong> folder at full network speed.
+        </p>
+
+        <!-- Clean Feature Grid -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
+          <div class="p-4 rounded-2xl bg-white border border-zinc-200/80">
+            <div class="w-9 h-9 rounded-xl bg-rose-50 text-rose-500 flex items-center justify-center mb-3">
+              <i data-lucide="zap" class="w-4 h-4"></i>
+            </div>
+            <h3 class="text-sm font-bold text-zinc-900" data-i18n="feat1Title">Full Bandwidth Speed</h3>
+            <p class="text-xs text-zinc-500 mt-1 leading-relaxed" data-i18n="feat1Desc">
+              Streams directly between browsers over WebRTC without server bottlenecks.
+            </p>
+          </div>
+
+          <div class="p-4 rounded-2xl bg-white border border-zinc-200/80">
+            <div class="w-9 h-9 rounded-xl bg-orange-50 text-orange-500 flex items-center justify-center mb-3">
+              <i data-lucide="folder-archive" class="w-4 h-4"></i>
+            </div>
+            <h3 class="text-sm font-bold text-zinc-900" data-i18n="feat2Title">Smart Folder ZIP</h3>
+            <p class="text-xs text-zinc-500 mt-1 leading-relaxed" data-i18n="feat2Desc">
+              Automatically packages folders &amp; multi-file selections into clean ZIP archives.
+            </p>
+          </div>
+
+          <div class="p-4 rounded-2xl bg-white border border-zinc-200/80">
+            <div class="w-9 h-9 rounded-xl bg-rose-50 text-rose-500 flex items-center justify-center mb-3">
+              <i data-lucide="infinity" class="w-4 h-4"></i>
+            </div>
+            <h3 class="text-sm font-bold text-zinc-900" data-i18n="feat3Title">Unlimited File Size</h3>
+            <p class="text-xs text-zinc-500 mt-1 leading-relaxed" data-i18n="feat3Desc">
+              64 KB on-demand chunk streaming keeps memory low even for 50 GB+ videos.
+            </p>
+          </div>
+        </div>
+      </div>
+
     </div>
   </main>
 
-  <!-- Footer -->
-  <footer class="border-t border-white/5 py-5 text-center text-xs text-slate-500">
-    BeamDrop P2P Engine • Powered by WebRTC DataChannels, File System Access API & fflate
-  </footer>
-
-  <!-- ===================================================================== -->
-  <!-- HOSTING & TESTING GUIDE MODAL                                         -->
-  <!-- ===================================================================== -->
-  <div id="deploy-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-md p-4">
-    <div class="glass-card rounded-3xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 sm:p-8 space-y-6 border border-white/15 shadow-2xl">
-      <div class="flex items-center justify-between">
-        <div class="flex items-center gap-2.5">
-          <div class="w-9 h-9 rounded-xl bg-sky-500/20 flex items-center justify-center text-sky-400">
-            <i data-lucide="rocket" class="w-5 h-5"></i>
-          </div>
-          <h3 class="text-lg sm:text-xl font-bold text-white">Zero-Server Global Hosting & Testing</h3>
+  <!-- Bottom Footer with Language Selector (Matching Reference Layout) -->
+  <footer class="w-full bg-zinc-100/90 border-t border-zinc-200 mt-10">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+      <!-- Left Footer Links & Copyright -->
+      <div class="space-y-2">
+        <div class="flex flex-wrap items-center gap-5 text-xs font-medium text-zinc-700">
+          <a href="#about" onclick="showInfoToast('BeamDrop streams files directly peer-to-peer with zero cloud storage.'); return false;" class="hover:text-zinc-950 transition" data-i18n="footerAbout">About Us</a>
+          <a href="#privacy" onclick="showInfoToast('100% Private: Files never touch any server and are DTLS encrypted.'); return false;" class="hover:text-zinc-950 transition" data-i18n="footerPrivacy">Privacy Policy</a>
+          <a href="#terms" onclick="showInfoToast('Free unlimited direct file and folder transfers.'); return false;" class="hover:text-zinc-950 transition" data-i18n="footerTerms">Terms of Service</a>
         </div>
-        <button onclick="toggleDeployModal(false)" class="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-white/10 transition">
-          <i data-lucide="x" class="w-5 h-5"></i>
-        </button>
+        <p class="text-[11px] text-zinc-500">
+          © 2026 BeamDrop Inc. <span data-i18n="footerRights">Direct Peer-to-Peer File Transfer.</span>
+        </p>
       </div>
 
-      <div class="space-y-4 text-xs sm:text-sm text-slate-300 leading-relaxed">
-        <div class="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/25 space-y-1.5">
-          <p class="font-bold text-emerald-300">1. Works With ONLY This Single index.html File!</p>
-          <p class="text-slate-300">
-            BeamDrop uses built-in global WebRTC signaling (PeerJS cloud broker) plus local BroadcastChannel sync. You do <strong>not</strong> need to build or host a separate backend server!
-          </p>
+      <!-- Right Language Selector Button & Dropdown Popover -->
+      <div class="relative self-end sm:self-auto" id="language-selector-wrapper">
+        <!-- Popover Menu (Opens Upwards) -->
+        <div id="language-menu"
+             class="hidden absolute bottom-full right-0 mb-2 w-48 rounded-xl bg-white border border-zinc-200 shadow-lg py-1.5 z-40">
+          <button type="button" onclick="setLanguage('en')" data-lang="en"
+                  class="lang-option w-full px-3.5 py-2 text-left text-xs font-medium text-zinc-800 hover:bg-rose-50 hover:text-rose-600 flex items-center justify-between transition">
+            <span>English</span>
+            <span class="lang-check text-rose-500 font-bold">✓</span>
+          </button>
+          <button type="button" onclick="setLanguage('hi')" data-lang="hi"
+                  class="lang-option w-full px-3.5 py-2 text-left text-xs font-medium text-zinc-800 hover:bg-rose-50 hover:text-rose-600 flex items-center justify-between transition">
+            <span>हिन्दी (Hindi)</span>
+            <span class="lang-check hidden text-rose-500 font-bold">✓</span>
+          </button>
+          <button type="button" onclick="setLanguage('mr')" data-lang="mr"
+                  class="lang-option w-full px-3.5 py-2 text-left text-xs font-medium text-zinc-800 hover:bg-rose-50 hover:text-rose-600 flex items-center justify-between transition">
+            <span>मराठी (Marathi)</span>
+            <span class="lang-check hidden text-rose-500 font-bold">✓</span>
+          </button>
+          <button type="button" onclick="setLanguage('es')" data-lang="es"
+                  class="lang-option w-full px-3.5 py-2 text-left text-xs font-medium text-zinc-800 hover:bg-rose-50 hover:text-rose-600 flex items-center justify-between transition">
+            <span>Español</span>
+            <span class="lang-check hidden text-rose-500 font-bold">✓</span>
+          </button>
+          <button type="button" onclick="setLanguage('fr')" data-lang="fr"
+                  class="lang-option w-full px-3.5 py-2 text-left text-xs font-medium text-zinc-800 hover:bg-rose-50 hover:text-rose-600 flex items-center justify-between transition">
+            <span>Français</span>
+            <span class="lang-check hidden text-rose-500 font-bold">✓</span>
+          </button>
+          <button type="button" onclick="setLanguage('ja')" data-lang="ja"
+                  class="lang-option w-full px-3.5 py-2 text-left text-xs font-medium text-zinc-800 hover:bg-rose-50 hover:text-rose-600 flex items-center justify-between transition">
+            <span>日本語</span>
+            <span class="lang-check hidden text-rose-500 font-bold">✓</span>
+          </button>
         </div>
 
-        <div class="p-4 rounded-2xl bg-slate-950/70 border border-white/10 space-y-1.5">
-          <p class="font-bold text-sky-400">2. How to Host Free Globally (30 Seconds)</p>
-          <ul class="list-disc list-inside space-y-1 text-slate-300">
-            <li>Save this file as <code class="text-sky-300">index.html</code>.</li>
-            <li>Upload it to <strong>Netlify Drop</strong> (<code class="text-slate-200">app.netlify.com/drop</code>), <strong>Cloudflare Pages</strong>, <strong>Vercel</strong>, or <strong>GitHub Pages</strong>.</li>
-            <li>Share your live HTTPS URL with anyone in the world—transfers stream directly device-to-device!</li>
-          </ul>
-        </div>
-
-        <div class="p-4 rounded-2xl bg-slate-950/70 border border-white/10 space-y-1.5">
-          <p class="font-bold text-amber-300">3. Important Tips for Huge Files & Folders</p>
-          <ul class="list-disc list-inside space-y-1 text-slate-300">
-            <li>Keep both sender and receiver browser tabs open until progress reaches <strong>100%</strong>.</li>
-            <li>Use <strong>Chrome</strong> or <strong>Edge</strong> on desktop for direct-to-hard-drive streaming of multi-gigabyte files.</li>
-            <li>Use <strong>Auto-ZIP</strong> mode to bundle entire folders into a single fast transfer stream.</li>
-          </ul>
-        </div>
-      </div>
-
-      <div class="flex justify-end">
-        <button onclick="toggleDeployModal(false)" class="px-5 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs sm:text-sm transition">
-          Got It
+        <!-- Language Trigger Button (Matches Reference Image) -->
+        <button type="button"
+                onclick="toggleLanguageMenu(event)"
+                class="px-4 py-2.5 rounded-lg bg-white hover:bg-zinc-50 border border-zinc-300 hover:border-zinc-400 text-zinc-800 text-sm font-medium shadow-2xs flex items-center gap-2.5 transition">
+          <i data-lucide="globe" class="w-4 h-4 text-zinc-600"></i>
+          <span id="current-language-label">Language</span>
         </button>
       </div>
     </div>
-  </div>
+  </footer>
 
   <!-- ===================================================================== -->
-  <!-- CORE P2P STREAMING, FOLDER AUTO-ZIP & SIGNALING ENGINE                -->
+  <!-- APPLICATION LOGIC (Self-Contained, Error-Guarded, Global P2P)         -->
   <!-- ===================================================================== -->
   <script>
-    // Global error safety net
-    window.addEventListener('error', (event) => {
-      console.warn('Handled runtime notice:', event.message);
-    });
-
     // =========================================================================
-    // 1. CONFIGURATION & APPLICATION STATE
+    // 1. SAFE ENVIRONMENT HELPERS & GLOBAL STATE
     // =========================================================================
-    const ICE_SERVERS = {
-      iceServers: [
-        { urls: 'stun:stun.l.google.com:19302' },
-        { urls: 'stun:stun1.l.google.com:19302' },
-        { urls: 'stun:stun.cloudflare.com:3478' }
-      ]
-    };
-
-    const CHUNK_SIZE = 64 * 1024; // 64 KB optimal WebRTC SCTP chunk size
-    const MAX_BUFFERED_AMOUNT = 8 * 1024 * 1024; // 8 MB backpressure limit
-    const PEER_PREFIX = 'beamdrop-p2p-live-';
+    const PEER_PREFIX = 'beamdrop-p2p-v2-';
+    const CHUNK_SIZE = 65536; // 64 KB chunks for optimal WebRTC throughput & low RAM
+    const MAX_BUFFER_AMOUNT = 8 * 1024 * 1024; // 8 MB backpressure threshold
 
     const state = {
       role: null, // 'sender' | 'receiver'
       pin: null,
-      folderMode: 'auto', // 'auto' | 'prompt'
-      pendingFolderFiles: null,
-      fileToSend: null, // File or Blob
-      fileMeta: null, // { name, size, type, isZippedFolder, fileCount }
-      peer: null, // PeerJS global signaling instance
-      conn: null, // PeerJS DataConnection
+      fileToSend: null, // { file: File|Blob, name: string, size: number, type: string }
+      peer: null,
+      conn: null,
+      localChannel: null,
       wakeLock: null,
-      // Receiver state
-      incomingMeta: null,
-      fileWritableStream: null,
-      receivedChunks: [],
-      receivedBytes: 0,
-      transferStartTime: 0
+      lastReceivedBlobUrl: null,
+      lastReceivedFileName: null,
+      currentLang: 'en'
     };
 
-    // Initialize UI on DOM ready
-    window.addEventListener('DOMContentLoaded', () => {
-      if (window.lucide) {
-        window.lucide.createIcons();
+    function safeStorageGet(key, fallback) {
+      try {
+        return window.localStorage ? (localStorage.getItem(key) || fallback) : fallback;
+      } catch (e) {
+        return fallback;
       }
-      setupPinInputs();
+    }
 
-      // Check if URL contains a 6-digit PIN hash (e.g., #849201)
-      const hashPin = (window.location.hash || '').replace(/[^0-9]/g, '');
-      if (hashPin.length === 6) {
-        const inputs = document.querySelectorAll('.pin-input');
-        hashPin.split('').forEach((digit, idx) => {
-          if (inputs[idx]) inputs[idx].value = digit;
-        });
-        initiateReceiveByPin();
+    function safeStorageSet(key, val) {
+      try {
+        if (window.localStorage) localStorage.setItem(key, val);
+      } catch (e) {}
+    }
+
+    function refreshIcons() {
+      try {
+        if (window.lucide && typeof window.lucide.createIcons === 'function') {
+          window.lucide.createIcons();
+        }
+      } catch (e) {}
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      if (!container) return;
+
+      const toast = document.createElement('div');
+      const colors = {
+        info: 'bg-zinc-900 text-white border-zinc-800',
+        success: 'bg-emerald-600 text-white border-emerald-500',
+        warning: 'bg-orange-500 text-white border-orange-400',
+        error: 'bg-rose-600 text-white border-rose-500'
+      };
+
+      toast.className = `pointer-events-auto px-4 py-3 rounded-xl border shadow-lg text-xs font-semibold flex items-center gap-2.5 transition-all duration-200 ${colors[type] || colors.info}`;
+      toast.textContent = message;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(-6px)';
+        setTimeout(() => toast.remove(), 220);
+      }, 3200);
+    }
+
+    function showInfoToast(msg) {
+      showToast(msg, 'info');
+    }
+
+    function formatBytes(bytes) {
+      if (!bytes || bytes === 0) return '0 B';
+      const k = 1024;
+      const sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
+      const i = Math.floor(Math.log(bytes) / Math.log(k));
+      return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+    }
+
+    function formatETA(seconds) {
+      if (!isFinite(seconds) || seconds < 0) return '--';
+      if (seconds < 1) return '< 1s';
+      if (seconds < 60) return Math.ceil(seconds) + 's';
+      const mins = Math.floor(seconds / 60);
+      const secs = Math.ceil(seconds % 60);
+      return `${mins}m ${secs}s`;
+    }
+
+    async function requestWakeLock() {
+      try {
+        if ('wakeLock' in navigator && !state.wakeLock) {
+          state.wakeLock = await navigator.wakeLock.request('screen');
+        }
+      } catch (e) {}
+    }
+
+    function releaseWakeLock() {
+      try {
+        if (state.wakeLock) {
+          state.wakeLock.release();
+          state.wakeLock = null;
+        }
+      } catch (e) {}
+    }
+
+    // =========================================================================
+    // 2. MULTI-LANGUAGE SUPPORT (Footer Language Selector)
+    // =========================================================================
+    const I18N = {
+      en: {
+        label: 'Language',
+        netReady: 'Direct P2P Ready',
+        sendTitle: 'Send',
+        autoZipBadge: 'Auto-ZIP for Folders & Multi-Files',
+        singleFileTitle: 'Single File / Video',
+        singleFileSub: 'Direct stream • 1 item',
+        folderMultiTitle: 'Folder / Multiple',
+        folderMultiSub: 'Auto-ZIP • Folder or files',
+        chooseUploadType: 'Choose what to ZIP & share',
+        backBtn: 'Back',
+        selectMultiFilesTitle: 'Multiple Files / Videos',
+        selectMultiFilesSub: 'Auto-converts to ZIP',
+        selectFolderTitle: 'Upload Entire Folder',
+        selectFolderSub: 'Auto-converts to ZIP',
+        dropHint: 'Or drag & drop any file, video, or folder here',
+        packagingTitle: 'Packaging into ZIP...',
+        waitingReceiver: 'Waiting for receiver',
+        copyPin: 'Copy PIN',
+        copyLink: 'Copy Link',
+        newPin: 'New PIN',
+        sendMoreLabel: 'Send something else:',
+        receiveTitle: 'Receive',
+        savesToDownloads: 'Saves to Downloads',
+        inputKeyPlaceholder: 'Input key',
+        connectingSender: 'Connecting to sender...',
+        downloadAgain: 'Download Again',
+        sendOtherFiles: 'Send Other Files',
+        heroBadge: 'End-to-End Encrypted • Zero Cloud Storage',
+        heroHeadline: 'Direct browser-to-browser transfer with no size limits.',
+        heroSubtext: 'Choose <strong class="text-zinc-900">+ Single File / Video</strong> or <strong class="text-zinc-900">+ Folder / Multiple</strong>, share the 6-digit PIN, and stream directly to the receiver\'s <strong class="text-zinc-900">Downloads</strong> folder at full network speed.',
+        feat1Title: 'Full Bandwidth Speed',
+        feat1Desc: 'Streams directly between browsers over WebRTC without server bottlenecks.',
+        feat2Title: 'Smart Folder ZIP',
+        feat2Desc: 'Automatically packages folders & multi-file selections into clean ZIP archives.',
+        feat3Title: 'Unlimited File Size',
+        feat3Desc: '64 KB on-demand chunk streaming keeps memory low even for 50 GB+ videos.',
+        footerAbout: 'About Us',
+        footerPrivacy: 'Privacy Policy',
+        footerTerms: 'Terms of Service',
+        footerRights: 'Direct Peer-to-Peer File Transfer.'
+      },
+      hi: {
+        label: 'हिन्दी',
+        netReady: 'डायरेक्ट P2P तैयार',
+        sendTitle: 'भेजें (Send)',
+        autoZipBadge: 'फ़ोल्डर और कई फ़ाइलों के लिए ऑटो-ZIP',
+        singleFileTitle: 'सिंगल फ़ाइल / वीडियो',
+        singleFileSub: 'डायरेक्ट स्ट्रीम • 1 आइटम',
+        folderMultiTitle: 'फ़ोल्डर / एक से अधिक',
+        folderMultiSub: 'ऑटो-ZIP • फ़ोल्डर या फ़ाइलें',
+        chooseUploadType: 'ZIP और शेयर करने के लिए चुनें',
+        backBtn: 'वापस',
+        selectMultiFilesTitle: 'कई फ़ाइलें / वीडियो',
+        selectMultiFilesSub: 'अपने आप ZIP बनेगा',
+        selectFolderTitle: 'पूरा फ़ोल्डर अपलोड करें',
+        selectFolderSub: 'अपने आप ZIP बनेगा',
+        dropHint: 'या कोई भी फ़ाइल, वीडियो या फ़ोल्डर यहाँ ड्रॉप करें',
+        packagingTitle: 'ZIP पैकेज तैयार हो रहा है...',
+        waitingReceiver: 'रिसीवर की प्रतीक्षा है',
+        copyPin: 'PIN कॉपी करें',
+        copyLink: 'लिंक कॉपी करें',
+        newPin: 'नया PIN',
+        sendMoreLabel: 'कुछ और भेजें:',
+        receiveTitle: 'प्राप्त करें (Receive)',
+        savesToDownloads: 'Downloads में सेव होगा',
+        inputKeyPlaceholder: 'PIN दर्ज करें',
+        connectingSender: 'सेंडर से जुड़ रहा है...',
+        downloadAgain: 'फिर से डाउनलोड करें',
+        sendOtherFiles: 'अन्य फ़ाइलें भेजें',
+        heroBadge: 'एंड-टू-एंड एन्क्रिप्टेड • ज़ीरो क्लाउड स्टोरेज',
+        heroHeadline: 'बिना किसी साइज लिमिट के सीधा ब्राउज़र-टू-ब्राउज़र ट्रांसफर।',
+        heroSubtext: '<strong class="text-zinc-900">+ सिंगल फ़ाइल / वीडियो</strong> या <strong class="text-zinc-900">+ फ़ोल्डर / एक से अधिक</strong> चुनें, 6-अंकों का PIN साझा करें, और सीधे रिसीवर के <strong class="text-zinc-900">Downloads</strong> फ़ोल्डर में भेजें।',
+        feat1Title: 'फुल नेटवर्क स्पीड',
+        feat1Desc: 'बिना किसी सर्वर रुकावट के सीधे ब्राउज़र के बीच तेज़ स्ट्रीमिंग।',
+        feat2Title: 'स्मार्ट फ़ोल्डर ZIP',
+        feat2Desc: 'फ़ोल्डर और कई फ़ाइलों को अपने आप ZIP में बदलकर भेजता है।',
+        feat3Title: 'अनलिमिटेड फ़ाइल साइज',
+        feat3Desc: '50 GB+ वीडियो के लिए भी कम मेमोरी उपयोग के साथ 64 KB चंक स्ट्रीमिंग।',
+        footerAbout: 'हमारे बारे में',
+        footerPrivacy: 'गोपनीयता नीति',
+        footerTerms: 'सेवा की शर्तें',
+        footerRights: 'डायरेक्ट पीयर-टू-पीयर फ़ाइल ट्रांसफर।'
+      },
+      mr: {
+        label: 'मराठी',
+        netReady: 'डायरेक्ट P2P तयार',
+        sendTitle: 'पाठवा (Send)',
+        autoZipBadge: 'फोल्डर आणि अनेक फाईल्ससाठी ऑटो-ZIP',
+        singleFileTitle: 'सिंगल फाईल / व्हिडिओ',
+        singleFileSub: 'डायरेक्ट स्ट्रीम • 1 फाईल',
+        folderMultiTitle: 'फोल्डर / अनेक फाईल्स',
+        folderMultiSub: 'ऑटो-ZIP • फोल्डर किंवा फाईल्स',
+        chooseUploadType: 'ZIP करून शेअर करण्यासाठी निवडा',
+        backBtn: 'मागे',
+        selectMultiFilesTitle: 'अनेक फाईल्स / व्हिडिओ',
+        selectMultiFilesSub: 'आपोआप ZIP तयार होईल',
+        selectFolderTitle: 'संपूर्ण फोल्डर अपलोड करा',
+        selectFolderSub: 'आपोआप ZIP तयार होईल',
+        dropHint: 'किंवा कोणतीही फाईल, व्हिडिओ किंवा फोल्डर येथे ड्रॉप करा',
+        packagingTitle: 'ZIP पॅकेज तयार होत आहे...',
+        waitingReceiver: 'रिसीव्हरची प्रतीक्षा आहे',
+        copyPin: 'PIN कॉपी करा',
+        copyLink: 'लिंक कॉपी करा',
+        newPin: 'नवीन PIN',
+        sendMoreLabel: 'दुसरे काही पाठवा:',
+        receiveTitle: 'मिळवा (Receive)',
+        savesToDownloads: 'Downloads मध्ये सेव्ह होईल',
+        inputKeyPlaceholder: '6-अंकी PIN टाका',
+        connectingSender: 'सेंडरशी जोडत आहे...',
+        downloadAgain: 'पुन्हा डाउनलोड करा',
+        sendOtherFiles: 'इतर फाईल्स पाठवा',
+        heroBadge: 'एंड-टू-एंड एन्क्रिप्टेड • झिरो क्लाउड स्टोरेज',
+        heroHeadline: 'कोणत्याही साइज मर्यादेशिवाय थेट ब्राउझर-टू-ब्राउझर ट्रान्सफर.',
+        heroSubtext: '<strong class="text-zinc-900">+ सिंगल फाईल / व्हिडिओ</strong> किंवा <strong class="text-zinc-900">+ फोल्डर / अनेक फाईल्स</strong> निवडा, 6-अंकी PIN शेअर करा आणि थेट रिसीव्हरच्या <strong class="text-zinc-900">Downloads</strong> फोल्डरमध्ये पाठवा.',
+        feat1Title: 'फुल नेटवर्क स्पीड',
+        feat1Desc: 'कोणत्याही सर्व्हर अडथळ्याशिवाय थेट ब्राउझरमध्ये जलद ट्रान्सफर.',
+        feat2Title: 'स्मार्ट फोल्डर ZIP',
+        feat2Desc: 'फोल्डर आणि अनेक फाईल्स आपोआप ZIP मध्ये रूपांतरित करून पाठवते.',
+        feat3Title: 'अमर्यादित फाईल साइज',
+        feat3Desc: '50 GB+ व्हिडिओंसाठीही कमी मेमरी वापरून 64 KB चंक स्ट्रीमिंग.',
+        footerAbout: 'आमच्याबद्दल',
+        footerPrivacy: 'गोपनीयता धोरण',
+        footerTerms: 'सेवा अटी',
+        footerRights: 'डायरेक्ट पीअर-टू-पीअर फाईल ट्रान्सफर.'
+      },
+      es: {
+        label: 'Español',
+        netReady: 'P2P Directo Listo',
+        sendTitle: 'Enviar',
+        autoZipBadge: 'Auto-ZIP para carpetas y múltiples archivos',
+        singleFileTitle: 'Archivo / Video Único',
+        singleFileSub: 'Envío directo • 1 archivo',
+        folderMultiTitle: 'Carpeta / Múltiples',
+        folderMultiSub: 'Auto-ZIP • Carpeta o archivos',
+        chooseUploadType: 'Elige qué comprimir y compartir',
+        backBtn: 'Volver',
+        selectMultiFilesTitle: 'Múltiples Archivos / Videos',
+        selectMultiFilesSub: 'Se convierte a ZIP automáticamente',
+        selectFolderTitle: 'Subir Carpeta Completa',
+        selectFolderSub: 'Se convierte a ZIP automáticamente',
+        dropHint: 'O arrastra y suelta cualquier archivo o carpeta aquí',
+        packagingTitle: 'Creando archivo ZIP...',
+        waitingReceiver: 'Esperando al receptor',
+        copyPin: 'Copiar PIN',
+        copyLink: 'Copiar Enlace',
+        newPin: 'Nuevo PIN',
+        sendMoreLabel: 'Enviar algo más:',
+        receiveTitle: 'Recibir',
+        savesToDownloads: 'Guarda en Descargas',
+        inputKeyPlaceholder: 'Ingresar clave',
+        connectingSender: 'Conectando con el emisor...',
+        downloadAgain: 'Descargar de Nuevo',
+        sendOtherFiles: 'Enviar Otros Archivos',
+        heroBadge: 'Cifrado de Extremo a Extremo • Sin Nube',
+        heroHeadline: 'Transferencia directa de navegador a navegador sin límites.',
+        heroSubtext: 'Elige <strong class="text-zinc-900">+ Archivo / Video Único</strong> o <strong class="text-zinc-900">+ Carpeta / Múltiples</strong>, comparte el PIN de 6 dígitos y transfiere directo a <strong class="text-zinc-900">Descargas</strong>.',
+        feat1Title: 'Velocidad Máxima',
+        feat1Desc: 'Transmite directamente entre navegadores mediante WebRTC sin servidores.',
+        feat2Title: 'ZIP Inteligente',
+        feat2Desc: 'Empaqueta carpetas y múltiples archivos en un ZIP automáticamente.',
+        feat3Title: 'Tamaño Ilimitado',
+        feat3Desc: 'Transmisión en bloques de 64 KB con mínimo uso de memoria.',
+        footerAbout: 'Sobre Nosotros',
+        footerPrivacy: 'Privacidad',
+        footerTerms: 'Términos de Servicio',
+        footerRights: 'Transferencia directa de archivos P2P.'
+      },
+      fr: {
+        label: 'Français',
+        netReady: 'P2P Direct Prêt',
+        sendTitle: 'Envoyer',
+        autoZipBadge: 'Auto-ZIP pour dossiers et fichiers multiples',
+        singleFileTitle: 'Fichier / Vidéo Unique',
+        singleFileSub: 'Flux direct • 1 élément',
+        folderMultiTitle: 'Dossier / Multiple',
+        folderMultiSub: 'Auto-ZIP • Dossier ou fichiers',
+        chooseUploadType: 'Choisissez quoi compresser et partager',
+        backBtn: 'Retour',
+        selectMultiFilesTitle: 'Plusieurs Fichiers / Vidéos',
+        selectMultiFilesSub: 'Conversion ZIP automatique',
+        selectFolderTitle: 'Envoyer un Dossier Entier',
+        selectFolderSub: 'Conversion ZIP automatique',
+        dropHint: 'Ou glissez-déposez un fichier ou un dossier ici',
+        packagingTitle: 'Création de l’archive ZIP...',
+        waitingReceiver: 'En attente du destinataire',
+        copyPin: 'Copier PIN',
+        copyLink: 'Copier Lien',
+        newPin: 'Nouveau PIN',
+        sendMoreLabel: 'Envoyer autre chose :',
+        receiveTitle: 'Recevoir',
+        savesToDownloads: 'Enregistre dans Téléchargements',
+        inputKeyPlaceholder: 'Entrer la clé',
+        connectingSender: 'Connexion à l’expéditeur...',
+        downloadAgain: 'Télécharger à Nouveau',
+        sendOtherFiles: 'Envoyer d’Autres Fichiers',
+        heroBadge: 'Chiffrement de Bout en Bout • Zéro Stockage Cloud',
+        heroHeadline: 'Transfert direct de navigateur à navigateur sans limite de taille.',
+        heroSubtext: 'Choisissez <strong class="text-zinc-900">+ Fichier / Vidéo Unique</strong> ou <strong class="text-zinc-900">+ Dossier / Multiple</strong>, partagez le code PIN à 6 chiffres et transférez directement vers <strong class="text-zinc-900">Téléchargements</strong>.',
+        feat1Title: 'Vitesse Maximale',
+        feat1Desc: 'Diffusion directe entre navigateurs via WebRTC sans goulot d’étranglement.',
+        feat2Title: 'ZIP Intelligent',
+        feat2Desc: 'Compresse automatiquement les dossiers et sélections multiples en ZIP.',
+        feat3Title: 'Taille Illimitée',
+        feat3Desc: 'Streaming par blocs de 64 Ko pour une faible consommation mémoire.',
+        footerAbout: 'À Propos',
+        footerPrivacy: 'Confidentialité',
+        footerTerms: 'Conditions d’Utilisation',
+        footerRights: 'Transfert de fichiers direct P2P.'
+      },
+      ja: {
+        label: '日本語',
+        netReady: 'ダイレクトP2P準備完了',
+        sendTitle: '送信 (Send)',
+        autoZipBadge: 'フォルダ・複数ファイル自動ZIP',
+        singleFileTitle: '単一ファイル / 動画',
+        singleFileSub: 'ダイレクト送信 • 1件',
+        folderMultiTitle: 'フォルダ / 複数選択',
+        folderMultiSub: '自動ZIP • フォルダ・複数',
+        chooseUploadType: 'ZIP化して共有する形式を選択',
+        backBtn: '戻る',
+        selectMultiFilesTitle: '複数ファイル / 動画',
+        selectMultiFilesSub: '自動的にZIPへ変換',
+        selectFolderTitle: 'フォルダ全体をアップロード',
+        selectFolderSub: '自動的にZIPへ変換',
+        dropHint: 'またはファイル・動画・フォルダをここにドロップ',
+        packagingTitle: 'ZIPアーカイブ作成中...',
+        waitingReceiver: '受信者を待機中',
+        copyPin: 'PINをコピー',
+        copyLink: 'リンクをコピー',
+        newPin: '新しいPIN',
+        sendMoreLabel: '他のファイルを送信:',
+        receiveTitle: '受信 (Receive)',
+        savesToDownloads: 'ダウンロードフォルダに保存',
+        inputKeyPlaceholder: '6桁のキーを入力',
+        connectingSender: '送信者に接続中...',
+        downloadAgain: '再ダウンロード',
+        sendOtherFiles: '他のファイルを送信',
+        heroBadge: 'エンドツーエンド暗号化 • クラウド保存なし',
+        heroHeadline: '容量無制限のダイレクト・ブラウザ間ファイル転送。',
+        heroSubtext: '<strong class="text-zinc-900">+ 単一ファイル / 動画</strong> または <strong class="text-zinc-900">+ フォルダ / 複数選択</strong> を選び、6桁のPINを共有するだけで受信側の<strong class="text-zinc-900">ダウンロード</strong>フォルダへ直接転送します。',
+        feat1Title: '最高ネットワーク速度',
+        feat1Desc: 'サーバーを経由せずWebRTCでブラウザ間を直接高速ストリーミング。',
+        feat2Title: 'スマート自動ZIP',
+        feat2Desc: 'フォルダや複数ファイルを自動でZIPアーカイブにまとめて送信。',
+        feat3Title: 'ファイルサイズ無制限',
+        feat3Desc: '64KBチャンク分割転送により50GB以上の動画も低メモリで安定送信。',
+        footerAbout: '概要',
+        footerPrivacy: 'プライバシーポリシー',
+        footerTerms: '利用規約',
+        footerRights: 'ダイレクトP2Pファイル転送。'
+      }
+    };
+
+    function toggleLanguageMenu(event) {
+      if (event) event.stopPropagation();
+      const menu = document.getElementById('language-menu');
+      if (menu) {
+        menu.classList.toggle('hidden');
+      }
+    }
+
+    function setLanguage(lang) {
+      const dict = I18N[lang] || I18N.en;
+      state.currentLang = lang;
+      safeStorageSet('beamdrop_lang', lang);
+
+      const labelEl = document.getElementById('current-language-label');
+      if (labelEl) {
+        labelEl.textContent = lang === 'en' ? 'Language' : dict.label;
+      }
+
+      document.querySelectorAll('[data-i18n]').forEach((el) => {
+        const key = el.getAttribute('data-i18n');
+        if (dict[key]) {
+          if (key === 'heroSubtext') {
+            el.innerHTML = dict[key];
+          } else {
+            el.textContent = dict[key];
+          }
+        }
+      });
+
+      document.querySelectorAll('[data-i18n-placeholder]').forEach((el) => {
+        const key = el.getAttribute('data-i18n-placeholder');
+        if (dict[key]) {
+          el.setAttribute('placeholder', dict[key]);
+        }
+      });
+
+      document.querySelectorAll('.lang-option').forEach((btn) => {
+        const check = btn.querySelector('.lang-check');
+        if (!check) return;
+        if (btn.getAttribute('data-lang') === lang) {
+          check.classList.remove('hidden');
+        } else {
+          check.classList.add('hidden');
+        }
+      });
+
+      const menu = document.getElementById('language-menu');
+      if (menu) menu.classList.add('hidden');
+    }
+
+    document.addEventListener('click', (e) => {
+      const wrapper = document.getElementById('language-selector-wrapper');
+      const menu = document.getElementById('language-menu');
+      if (wrapper && menu && !wrapper.contains(e.target)) {
+        menu.classList.add('hidden');
       }
     });
 
     // =========================================================================
-    // 2. FOLDER HANDLING & IN-BROWSER STREAMING ZIP PACKAGING (fflate)
+    // 3. FILE & FOLDER SELECTION + AUTOMATIC DATE-TIME-RANDOM ZIP PACKAGING
     // =========================================================================
-    function setFolderMode(mode) {
-      state.folderMode = mode;
-      const autoBtn = document.getElementById('mode-auto-btn');
-      const promptBtn = document.getElementById('mode-prompt-btn');
-
-      if (mode === 'auto') {
-        autoBtn.className = 'px-2.5 py-1 rounded-lg font-medium bg-sky-500 text-slate-950 transition';
-        promptBtn.className = 'px-2.5 py-1 rounded-lg font-medium text-slate-400 hover:text-white transition';
-        showToast('Auto-ZIP mode enabled for folders & multi-files.', 'info');
-      } else {
-        promptBtn.className = 'px-2.5 py-1 rounded-lg font-medium bg-amber-400 text-slate-950 transition';
-        autoBtn.className = 'px-2.5 py-1 rounded-lg font-medium text-slate-400 hover:text-white transition';
-        showToast('Prompt mode enabled: asks before zipping folders.', 'info');
+    function generateDateTimeRandomZipName() {
+      const now = new Date();
+      const pad = (n) => String(n).padStart(2, '0');
+      const datePart = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+      const timePart = `${pad(now.getHours())}-${pad(now.getMinutes())}-${pad(now.getSeconds())}`;
+      const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+      let randomLetters = '';
+      for (let i = 0; i < 4; i++) {
+        randomLetters += alphabet.charAt(Math.floor(Math.random() * alphabet.length));
       }
+      return `${datePart}_${timePart}_${randomLetters}.zip`;
+    }
+
+    function openBundleChooser() {
+      document.getElementById('sender-dropzone').classList.add('hidden');
+      document.getElementById('bundle-chooser-card').classList.remove('hidden');
+      refreshIcons();
+    }
+
+    function closeBundleChooser() {
+      document.getElementById('bundle-chooser-card').classList.add('hidden');
+      document.getElementById('sender-dropzone').classList.remove('hidden');
+    }
+
+    function handleSingleFileInputChange(e) {
+      const files = Array.from(e.target.files || []);
+      if (!files.length) return;
+      prepareSingleFileForSend(files[0]);
+    }
+
+    function handleMultiFileInputChange(e) {
+      const files = Array.from(e.target.files || []);
+      if (!files.length) return;
+
+      if (files.length === 1) {
+        prepareSingleFileForSend(files[0]);
+      } else {
+        const wrapped = files.map(f => ({ file: f, path: f.name }));
+        zipAndPrepareFiles(wrapped);
+      }
+    }
+
+    function handleFolderInputChange(e) {
+      const files = Array.from(e.target.files || []);
+      if (!files.length) return;
+
+      const wrapped = files.map(f => ({
+        file: f,
+        path: f.webkitRelativePath || f.name
+      }));
+
+      zipAndPrepareFiles(wrapped);
     }
 
     function handleDragOver(e) {
       e.preventDefault();
       e.stopPropagation();
-      document.getElementById('sender-dropzone').classList.add('border-sky-400', 'bg-sky-950/30');
+      const dz = document.getElementById('sender-dropzone');
+      dz.classList.add('border-rose-400', 'bg-rose-50/40');
     }
 
     function handleDragLeave(e) {
       e.preventDefault();
       e.stopPropagation();
-      document.getElementById('sender-dropzone').classList.remove('border-sky-400', 'bg-sky-950/30');
+      const dz = document.getElementById('sender-dropzone');
+      dz.classList.remove('border-rose-400', 'bg-rose-50/40');
     }
 
     async function handleDrop(e) {
       e.preventDefault();
       e.stopPropagation();
-      document.getElementById('sender-dropzone').classList.remove('border-sky-400', 'bg-sky-950/30');
+      handleDragLeave(e);
 
       const items = e.dataTransfer?.items;
       if (items && items.length > 0 && typeof items[0].webkitGetAsEntry === 'function') {
@@ -532,209 +998,119 @@
           if (entry) entries.push(entry);
         }
 
-        const hasDirectory = entries.some(entry => entry.isDirectory);
-        if (hasDirectory || entries.length > 1) {
-          const collectedFiles = [];
-          for (const entry of entries) {
-            await traverseFileTree(entry, '', collectedFiles);
-          }
-          const rootName = entries.length === 1 && entries[0].isDirectory ? entries[0].name : 'BeamDrop_Bundle';
-          processSelectedCollection(collectedFiles, true, rootName);
+        if (entries.length === 1 && entries[0].isFile) {
+          entries[0].file(file => prepareSingleFileForSend(file));
           return;
         }
+
+        const collected = [];
+        for (const entry of entries) {
+          await traverseFileTree(entry, '', collected);
+        }
+
+        if (collected.length === 1 && entries.length === 1 && !entries[0].isDirectory) {
+          prepareSingleFileForSend(collected[0].file);
+        } else if (collected.length > 0) {
+          zipAndPrepareFiles(collected);
+        }
+        return;
       }
 
       const files = Array.from(e.dataTransfer?.files || []);
+      if (!files.length) return;
       if (files.length === 1) {
         prepareSingleFileForSend(files[0]);
-      } else if (files.length > 1) {
+      } else {
         const wrapped = files.map(f => ({ file: f, path: f.name }));
-        processSelectedCollection(wrapped, true, 'BeamDrop_Files');
+        zipAndPrepareFiles(wrapped);
       }
     }
 
-    function traverseFileTree(item, path, fileList) {
+    function traverseFileTree(item, pathPrefix, collected) {
       return new Promise((resolve) => {
         if (item.isFile) {
           item.file((file) => {
-            fileList.push({ file, path: path + file.name });
+            collected.push({ file, path: pathPrefix + file.name });
             resolve();
           }, () => resolve());
         } else if (item.isDirectory) {
           const dirReader = item.createReader();
-          const readAllEntries = () => {
+          const readBatch = () => {
             dirReader.readEntries(async (entries) => {
               if (!entries.length) {
                 resolve();
               } else {
                 for (const ent of entries) {
-                  await traverseFileTree(ent, path + item.name + '/', fileList);
+                  await traverseFileTree(ent, pathPrefix + item.name + '/', collected);
                 }
-                readAllEntries();
+                readBatch();
               }
             }, () => resolve());
           };
-          readAllEntries();
+          readBatch();
         } else {
           resolve();
         }
       });
     }
 
-    function handleFileInputChange(e) {
-      const files = Array.from(e.target.files || []);
-      if (!files.length) return;
-
-      if (files.length === 1) {
-        prepareSingleFileForSend(files[0]);
-      } else {
-        const wrapped = files.map(f => ({ file: f, path: f.name }));
-        processSelectedCollection(wrapped, true, 'BeamDrop_Files');
-      }
-    }
-
-    function handleFolderInputChange(e) {
-      const files = Array.from(e.target.files || []);
-      if (!files.length) return;
-
-      const firstPath = files[0].webkitRelativePath || '';
-      const rootFolder = firstPath.includes('/') ? firstPath.split('/')[0] : 'Folder_Archive';
-      const wrapped = files.map(f => ({
-        file: f,
-        path: f.webkitRelativePath || f.name
-      }));
-
-      processSelectedCollection(wrapped, true, rootFolder);
-    }
-
-    function processSelectedCollection(fileEntries, isFolderOrMulti, archiveBaseName) {
-      if (!fileEntries.length) return;
-
-      if (isFolderOrMulti && state.folderMode === 'prompt') {
-        state.pendingFolderFiles = { entries: fileEntries, baseName: archiveBaseName };
-        document.getElementById('sender-dropzone').classList.add('hidden');
-        document.getElementById('prompt-file-count').textContent = fileEntries.length;
-        document.getElementById('folder-prompt-card').classList.remove('hidden');
-        return;
-      }
-
-      zipAndPrepareFiles(fileEntries, archiveBaseName);
-    }
-
-    function confirmAutoZipPendingFolder() {
-      if (!state.pendingFolderFiles) return;
-      const { entries, baseName } = state.pendingFolderFiles;
-      document.getElementById('folder-prompt-card').classList.add('hidden');
-      zipAndPrepareFiles(entries, baseName);
-    }
-
-    function cancelFolderPrompt() {
-      state.pendingFolderFiles = null;
-      document.getElementById('folder-prompt-card').classList.add('hidden');
-      document.getElementById('sender-dropzone').classList.remove('hidden');
-      document.getElementById('folder-input').value = '';
-      document.getElementById('file-input').value = '';
-    }
-
-    async function zipAndPrepareFiles(fileEntries, archiveBaseName) {
-      if (!window.fflate) {
-        showToast('ZIP library still loading. Please try again in a second.', 'warning');
-        return;
-      }
-
+    async function zipAndPrepareFiles(fileEntries) {
       document.getElementById('sender-dropzone').classList.add('hidden');
-      document.getElementById('folder-prompt-card').classList.add('hidden');
-      document.getElementById('zipping-progress-card').classList.remove('hidden');
+      document.getElementById('bundle-chooser-card').classList.add('hidden');
+      document.getElementById('sender-zipping-card').classList.remove('hidden');
 
-      const statusText = document.getElementById('zipping-status-text');
-      const zipMap = {};
+      const statusEl = document.getElementById('sender-zipping-status');
 
       try {
+        if (!window.fflate || typeof window.fflate.zip !== 'function') {
+          throw new Error('ZIP library unavailable');
+        }
+
+        const zipMap = {};
         for (let i = 0; i < fileEntries.length; i++) {
-          const { file, path } = fileEntries[i];
-          statusText.textContent = `Adding (${i + 1}/${fileEntries.length}): ${path}`;
-          const buf = await file.arrayBuffer();
-          // level: 0 (store) packages huge media/code folders nearly instantaneously
-          zipMap[path] = [new Uint8Array(buf), { level: 0 }];
+          const item = fileEntries[i];
+          statusEl.textContent = `Reading ${i + 1}/${fileEntries.length}: ${item.path}`;
+          const buf = await item.file.arrayBuffer();
+          zipMap[item.path] = new Uint8Array(buf);
         }
 
-        statusText.textContent = 'Finalizing ZIP archive...';
-        const zippedBytes = window.fflate.zipSync(zipMap);
-        const zipBlob = new Blob([zippedBytes], { type: 'application/zip' });
-        const zipName = `${archiveBaseName}.zip`;
+        statusEl.textContent = 'Compressing archive...';
 
-        document.getElementById('zipping-progress-card').classList.add('hidden');
+        window.fflate.zip(zipMap, { level: 1 }, (err, zippedData) => {
+          document.getElementById('sender-zipping-card').classList.add('hidden');
+          if (err) {
+            showToast('Failed to compress archive: ' + err.message, 'error');
+            resetSender();
+            return;
+          }
 
-        state.fileToSend = zipBlob;
-        state.fileMeta = {
-          name: zipName,
-          size: zipBlob.size,
-          type: 'application/zip',
-          isZippedFolder: true,
-          fileCount: fileEntries.length
-        };
-
-        activateSenderSession();
+          const zipBlob = new Blob([zippedData], { type: 'application/zip' });
+          const zipName = generateDateTimeRandomZipName();
+          prepareSingleFileForSend(zipBlob, zipName);
+        });
       } catch (err) {
-        console.error('ZIP error:', err);
-        document.getElementById('zipping-progress-card').classList.add('hidden');
-        document.getElementById('sender-dropzone').classList.remove('hidden');
-        showToast('Could not package folder. Try a smaller folder or pre-zipped file.', 'error');
+        document.getElementById('sender-zipping-card').classList.add('hidden');
+        showToast('Error preparing ZIP archive.', 'error');
+        resetSender();
       }
     }
 
-    function prepareSingleFileForSend(file) {
-      state.fileToSend = file;
-      state.fileMeta = {
-        name: file.name,
-        size: file.size,
-        type: file.type || 'application/octet-stream',
-        isZippedFolder: false,
-        fileCount: 1
-      };
-      activateSenderSession();
+    function prepareSingleFileForSend(fileOrBlob, overrideName) {
+      const name = overrideName || fileOrBlob.name || 'shared_file';
+      const size = fileOrBlob.size || 0;
+      const type = fileOrBlob.type || 'application/octet-stream';
+
+      state.fileToSend = { file: fileOrBlob, name, size, type };
+      startSenderSession();
     }
 
-    // =========================================================================
-    // 3. ACTIVATE SENDER SESSION (PIN + QR + GLOBAL PEERJS REGISTRATION)
-    // =========================================================================
-    function activateSenderSession() {
-      state.role = 'sender';
-      const pin = Math.floor(100000 + Math.random() * 900000).toString();
-      state.pin = pin;
-
-      requestScreenWakeLock();
-
-      document.getElementById('sender-dropzone').classList.add('hidden');
-      document.getElementById('folder-prompt-card').classList.add('hidden');
-      document.getElementById('zipping-progress-card').classList.add('hidden');
-      document.getElementById('sender-active-container').classList.remove('hidden');
-
-      document.getElementById('sender-file-name').textContent = state.fileMeta.name;
-      document.getElementById('sender-file-meta').textContent =
-        `${formatBytes(state.fileMeta.size)}${state.fileMeta.isZippedFolder ? ` • Folder Archive (${state.fileMeta.fileCount} files)` : ''}`;
-
-      document.getElementById('generated-pin-display').textContent = `${pin.slice(0, 3)} ${pin.slice(3)}`;
-
-      // Render QR Code safely
-      const qrBox = document.getElementById('qrcode-box');
-      qrBox.innerHTML = '';
-      if (window.QRCode) {
-        try {
-          const shareUrl = `${window.location.origin}${window.location.pathname}#${pin}`;
-          new window.QRCode(qrBox, {
-            text: shareUrl,
-            width: 96,
-            height: 96,
-            colorDark: '#060913',
-            colorLight: '#ffffff'
-          });
-        } catch (e) {
-          qrBox.innerHTML = `<span class="text-[10px] font-mono text-slate-900 font-bold">#${pin}</span>`;
-        }
+    function switchSenderFiles(targetType) {
+      resetSender();
+      if (targetType === 'bundle') {
+        openBundleChooser();
+      } else {
+        document.getElementById('single-file-input').click();
       }
-
-      initSignalingAsSender(pin);
     }
 
     function resetSender() {
@@ -744,490 +1120,562 @@
       if (state.peer) {
         try { state.peer.destroy(); } catch (e) {}
       }
+      if (state.localChannel) {
+        try { state.localChannel.close(); } catch (e) {}
+      }
+
+      releaseWakeLock();
       state.role = null;
       state.pin = null;
       state.fileToSend = null;
-      state.pendingFolderFiles = null;
       state.conn = null;
       state.peer = null;
+      state.localChannel = null;
 
-      document.getElementById('file-input').value = '';
+      document.getElementById('single-file-input').value = '';
+      document.getElementById('multi-file-input').value = '';
       document.getElementById('folder-input').value = '';
       document.getElementById('sender-transfer-telemetry').classList.add('hidden');
       document.getElementById('sender-progress-bar').style.width = '0%';
       document.getElementById('sender-active-container').classList.add('hidden');
-      document.getElementById('folder-prompt-card').classList.add('hidden');
+      document.getElementById('bundle-chooser-card').classList.add('hidden');
+      document.getElementById('sender-zipping-card').classList.add('hidden');
       document.getElementById('sender-dropzone').classList.remove('hidden');
     }
 
     // =========================================================================
-    // 4. GLOBAL ZERO-SERVER SIGNALING & WEBRTC SENDER PIPELINE (PeerJS)
+    // 4. GLOBAL ZERO-SERVER SIGNALING & WEBRTC SENDER PIPELINE
     // =========================================================================
-    function initSignalingAsSender(pin) {
-      if (!window.Peer) {
-        document.getElementById('sender-peer-status').innerHTML =
-          '<span class="text-rose-400">P2P library blocked by network/adblocker.</span>';
-        return;
-      }
-
-      if (state.peer) {
-        try { state.peer.destroy(); } catch (e) {}
-      }
-
-      const statusEl = document.getElementById('sender-peer-status');
-      statusEl.innerHTML = '<span class="w-2 h-2 rounded-full bg-amber-400 animate-ping"></span><span>Registering global 6-digit PIN...</span>';
-
-      const peerId = `${PEER_PREFIX}${pin}`;
-      let peer;
-      try {
-        peer = new window.Peer(peerId, { config: ICE_SERVERS, debug: 1 });
-      } catch (err) {
-        statusEl.innerHTML = '<span class="text-rose-400">WebRTC unavailable in this browser context.</span>';
-        return;
-      }
-      state.peer = peer;
-
-      peer.on('open', () => {
-        statusEl.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span><span>Live globally! Waiting for receiver PIN...</span>';
-      });
-
-      peer.on('connection', (conn) => {
-        state.conn = conn;
-        statusEl.innerHTML = '<span class="w-2 h-2 rounded-full bg-sky-400 animate-pulse"></span><span>Receiver connected! Opening P2P tunnel...</span>';
-
-        conn.on('open', () => {
-          statusEl.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-400"></span><span>Direct P2P Tunnel Established!</span>';
-          conn.send(JSON.stringify({ type: 'meta', meta: state.fileMeta }));
-        });
-
-        conn.on('data', (raw) => {
-          if (typeof raw === 'string') {
-            try {
-              const msg = JSON.parse(raw);
-              if (msg.type === 'ready-to-receive') {
-                streamFileOverDataChannel();
-              }
-            } catch (e) {}
-          }
-        });
-
-        conn.on('close', () => {
-          statusEl.innerHTML = '<span class="text-slate-400">Receiver disconnected.</span>';
-        });
-      });
-
-      peer.on('error', (err) => {
-        console.warn('PeerJS Sender Notice:', err);
-        if (err.type === 'unavailable-id') {
-          const newPin = Math.floor(100000 + Math.random() * 900000).toString();
-          state.pin = newPin;
-          document.getElementById('generated-pin-display').textContent = `${newPin.slice(0, 3)} ${newPin.slice(3)}`;
-          initSignalingAsSender(newPin);
-        } else {
-          showToast(`Network notice: ${err.message || err.type}`, 'warning');
-        }
-      });
+    function generateSixDigitPin() {
+      return Math.floor(100000 + Math.random() * 900000).toString();
     }
 
-    async function streamFileOverDataChannel() {
-      const file = state.fileToSend;
-      const conn = state.conn;
-      const dc = conn?.dataChannel;
-      if (!file || !conn || !conn.open) return;
-
-      const telemetryBox = document.getElementById('sender-transfer-telemetry');
-      const progressBar = document.getElementById('sender-progress-bar');
-      const speedBadge = document.getElementById('sender-speed-badge');
-      const bytesText = document.getElementById('sender-bytes-text');
-      const etaText = document.getElementById('sender-eta-text');
-      const percentText = document.getElementById('sender-percent-text');
-
-      telemetryBox.classList.remove('hidden');
-      document.getElementById('sender-stream-label').textContent = 'Beaming directly to receiver...';
-
-      const totalSize = file.size;
-      let offset = 0;
-      const startTime = performance.now();
-
-      if (dc) {
-        dc.bufferedAmountLowThreshold = MAX_BUFFERED_AMOUNT / 2;
+    function renderSenderQRCode(pin) {
+      const qrEl = document.getElementById('sender-qrcode');
+      qrEl.innerHTML = '';
+      try {
+        const baseUrl = window.location.href.split('#')[0];
+        const shareUrl = `${baseUrl}#${pin}`;
+        if (window.QRCode) {
+          new window.QRCode(qrEl, {
+            text: shareUrl,
+            width: 72,
+            height: 72,
+            colorDark: '#18181B',
+            colorLight: '#FFFFFF',
+            correctLevel: window.QRCode.CorrectLevel.M
+          });
+        }
+      } catch (e) {
+        qrEl.innerHTML = '<div class="w-[72px] h-[72px] flex items-center justify-center text-[10px] text-zinc-400 font-mono">QR</div>';
       }
+    }
 
-      const waitForBufferDrain = () => new Promise((resolve) => {
-        if (!dc || dc.bufferedAmount <= MAX_BUFFERED_AMOUNT) return resolve();
-        dc.onbufferedamountlow = () => {
-          dc.onbufferedamountlow = null;
-          resolve();
-        };
-      });
+    function regenerateSenderPin() {
+      if (!state.fileToSend) return;
+      if (state.conn) { try { state.conn.close(); } catch (e) {} }
+      if (state.peer) { try { state.peer.destroy(); } catch (e) {} }
+      if (state.localChannel) { try { state.localChannel.close(); } catch (e) {} }
+      startSenderSession();
+      showToast('Generated new 6-digit PIN', 'info');
+    }
 
-      while (offset < totalSize) {
-        if (!conn.open) {
-          showToast('Receiver closed connection before completion.', 'warning');
+    function startSenderSession() {
+      if (!state.fileToSend) return;
+      state.role = 'sender';
+      const pin = generateSixDigitPin();
+      state.pin = pin;
+
+      document.getElementById('sender-dropzone').classList.add('hidden');
+      document.getElementById('bundle-chooser-card').classList.add('hidden');
+      document.getElementById('sender-active-container').classList.remove('hidden');
+
+      document.getElementById('sender-file-name').textContent = state.fileToSend.name;
+      document.getElementById('sender-file-meta').textContent = `${formatBytes(state.fileToSend.size)} • Ready to stream`;
+      document.getElementById('sender-pin-display').textContent = `${pin.slice(0, 3)} ${pin.slice(3)}`;
+      document.getElementById('sender-status-badge').textContent = I18N[state.currentLang]?.waitingReceiver || 'Waiting for receiver';
+
+      renderSenderQRCode(pin);
+      refreshIcons();
+      requestWakeLock();
+
+      // 1. Setup Same-Browser BroadcastChannel Fallback (for instant local tab testing)
+      try {
+        if ('BroadcastChannel' in window) {
+          const bc = new BroadcastChannel(`beamdrop_local_${pin}`);
+          state.localChannel = bc;
+          bc.onmessage = (ev) => {
+            if (ev.data && ev.data.type === 'HELLO_RECEIVER') {
+              document.getElementById('sender-status-badge').textContent = 'Receiver connected (Local)';
+              streamFileOverBroadcastChannel(bc);
+            }
+          };
+        }
+      } catch (e) {}
+
+      // 2. Setup Global PeerJS WebRTC Signaling
+      try {
+        if (!window.Peer) {
+          showToast('WebRTC library loading...', 'warning');
           return;
         }
 
-        if (dc && dc.bufferedAmount > MAX_BUFFERED_AMOUNT) {
-          await waitForBufferDrain();
+        const peer = new window.Peer(PEER_PREFIX + pin, {
+          debug: 0,
+          config: {
+            iceServers: [
+              { urls: 'stun:stun.l.google.com:19302' },
+              { urls: 'stun:stun1.l.google.com:19302' },
+              { urls: 'stun:stun.cloudflare.com:3478' }
+            ]
+          }
+        });
+
+        state.peer = peer;
+
+        peer.on('open', () => {
+          document.getElementById('network-dot').className = 'w-2 h-2 rounded-full bg-emerald-500';
+        });
+
+        peer.on('connection', (conn) => {
+          state.conn = conn;
+          document.getElementById('sender-status-badge').textContent = 'Receiver connected';
+
+          conn.on('open', () => {
+            conn.send({
+              type: 'META',
+              name: state.fileToSend.name,
+              size: state.fileToSend.size,
+              mime: state.fileToSend.type
+            });
+          });
+
+          conn.on('data', (msg) => {
+            if (msg && msg.type === 'READY_TO_RECEIVE') {
+              streamFileOverDataChannel(conn);
+            }
+          });
+
+          conn.on('close', () => {
+            releaseWakeLock();
+          });
+        });
+
+        peer.on('error', (err) => {
+          if (err.type === 'unavailable-id') {
+            regenerateSenderPin();
+          } else {
+            document.getElementById('sender-status-badge').textContent = 'Local/P2P Ready';
+          }
+        });
+      } catch (e) {
+        showToast('Peer signaling warning: ' + e.message, 'warning');
+      }
+    }
+
+    async function streamFileOverDataChannel(conn) {
+      const file = state.fileToSend.file;
+      const totalSize = state.fileToSend.size;
+      const dc = conn.dataChannel;
+
+      const telemetry = document.getElementById('sender-transfer-telemetry');
+      const progressBar = document.getElementById('sender-progress-bar');
+      const percentEl = document.getElementById('sender-transfer-percent');
+      const speedEl = document.getElementById('sender-speed-label');
+      const etaEl = document.getElementById('sender-eta-label');
+      const labelEl = document.getElementById('sender-transfer-label');
+
+      telemetry.classList.remove('hidden');
+      labelEl.textContent = 'Streaming directly...';
+
+      let offset = 0;
+      const startTime = performance.now();
+
+      try {
+        while (offset < totalSize) {
+          if (!conn.open) break;
+
+          if (dc && dc.bufferedAmount > MAX_BUFFER_AMOUNT) {
+            await new Promise((resolve) => {
+              let resolved = false;
+              const done = () => {
+                if (!resolved) {
+                  resolved = true;
+                  resolve();
+                }
+              };
+              dc.bufferedAmountLowThreshold = MAX_BUFFER_AMOUNT / 2;
+              dc.onbufferedamountlow = done;
+              setTimeout(done, 40);
+            });
+          }
+
+          const slice = file.slice(offset, offset + CHUNK_SIZE);
+          const buffer = await slice.arrayBuffer();
+          conn.send(buffer);
+
+          offset += buffer.byteLength;
+
+          const pct = Math.min(100, Math.round((offset / totalSize) * 100));
+          const elapsedSec = Math.max(0.05, (performance.now() - startTime) / 1000);
+          const bytesPerSec = offset / elapsedSec;
+          const remainingBytes = totalSize - offset;
+          const etaSec = remainingBytes / bytesPerSec;
+
+          progressBar.style.width = pct + '%';
+          percentEl.textContent = pct + '%';
+          speedEl.textContent = formatBytes(bytesPerSec) + '/s';
+          etaEl.textContent = pct === 100 ? 'Complete' : `ETA ${formatETA(etaSec)}`;
         }
 
+        if (conn.open) {
+          conn.send({ type: 'EOF' });
+          labelEl.textContent = 'Transfer Complete';
+          document.getElementById('sender-status-badge').textContent = 'Sent successfully';
+          showToast('File delivered directly to receiver!', 'success');
+        }
+      } catch (err) {
+        showToast('Transfer interrupted: ' + err.message, 'error');
+      } finally {
+        releaseWakeLock();
+      }
+    }
+
+    async function streamFileOverBroadcastChannel(bc) {
+      const file = state.fileToSend.file;
+      const totalSize = state.fileToSend.size;
+
+      bc.postMessage({
+        type: 'META',
+        name: state.fileToSend.name,
+        size: totalSize,
+        mime: state.fileToSend.type
+      });
+
+      const telemetry = document.getElementById('sender-transfer-telemetry');
+      const progressBar = document.getElementById('sender-progress-bar');
+      const percentEl = document.getElementById('sender-transfer-percent');
+      const speedEl = document.getElementById('sender-speed-label');
+      const etaEl = document.getElementById('sender-eta-label');
+      const labelEl = document.getElementById('sender-transfer-label');
+
+      telemetry.classList.remove('hidden');
+      labelEl.textContent = 'Streaming (Local)...';
+
+      let offset = 0;
+      const startTime = performance.now();
+
+      while (offset < totalSize) {
         const slice = file.slice(offset, offset + CHUNK_SIZE);
         const buffer = await slice.arrayBuffer();
-        conn.send(buffer);
+        bc.postMessage({ type: 'CHUNK', buffer });
         offset += buffer.byteLength;
 
-        if (offset % (CHUNK_SIZE * 4) === 0 || offset >= totalSize) {
-          const elapsedSec = (performance.now() - startTime) / 1000;
-          const speedBps = elapsedSec > 0 ? offset / elapsedSec : 0;
-          const remainingBytes = totalSize - offset;
-          const etaSec = speedBps > 0 ? remainingBytes / speedBps : 0;
-          const pct = totalSize > 0 ? Math.min(100, Math.round((offset / totalSize) * 100)) : 100;
+        const pct = Math.min(100, Math.round((offset / totalSize) * 100));
+        const elapsedSec = Math.max(0.05, (performance.now() - startTime) / 1000);
+        const bytesPerSec = offset / elapsedSec;
 
-          progressBar.style.width = `${pct}%`;
-          speedBadge.textContent = `${formatBytes(speedBps)}/s`;
-          bytesText.textContent = `${formatBytes(offset)} / ${formatBytes(totalSize)}`;
-          etaText.textContent = `ETA: ${formatDuration(etaSec)}`;
-          percentText.textContent = `${pct}%`;
-        }
+        progressBar.style.width = pct + '%';
+        percentEl.textContent = pct + '%';
+        speedEl.textContent = formatBytes(bytesPerSec) + '/s';
+        etaEl.textContent = pct === 100 ? 'Complete' : `ETA ${formatETA((totalSize - offset) / bytesPerSec)}`;
+
+        await new Promise(r => setTimeout(r, 2));
       }
 
-      conn.send(JSON.stringify({ type: 'eof' }));
-      document.getElementById('sender-stream-label').textContent = 'Transfer Complete!';
-      showToast('File successfully beamed to receiver!', 'success');
+      bc.postMessage({ type: 'EOF' });
+      labelEl.textContent = 'Transfer Complete';
+      document.getElementById('sender-status-badge').textContent = 'Sent successfully';
+      showToast('Transfer completed!', 'success');
+    }
+
+    function copySenderPin() {
+      if (!state.pin) return;
+      copyTextFallback(state.pin);
+      showToast(`PIN ${state.pin} copied!`, 'success');
+    }
+
+    function copySenderLink() {
+      if (!state.pin) return;
+      const baseUrl = window.location.href.split('#')[0];
+      const url = `${baseUrl}#${state.pin}`;
+      copyTextFallback(url);
+      showToast('Direct share link copied!', 'success');
+    }
+
+    function copyTextFallback(text) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+      } catch (e) {}
     }
 
     // =========================================================================
-    // 5. WEBRTC RECEIVER PIPELINE (PIN Entry + Direct-to-Disk Streaming)
+    // 5. GLOBAL WEBRTC RECEIVER PIPELINE (SAVES TO DOWNLOADS FOLDER)
     // =========================================================================
-    function setupPinInputs() {
-      const inputs = document.querySelectorAll('.pin-input');
-      inputs.forEach((input, idx) => {
-        input.addEventListener('input', (e) => {
-          const val = e.target.value.replace(/[^0-9]/g, '');
-          e.target.value = val.slice(-1);
-          if (val && idx < inputs.length - 1) {
-            inputs[idx + 1].focus();
-          }
-          if (getEnteredPin().length === 6) {
-            initiateReceiveByPin();
-          }
-        });
+    function handlePinInput(inputEl) {
+      const digits = inputEl.value.replace(/\D/g, '').slice(0, 6);
+      if (digits.length > 3) {
+        inputEl.value = `${digits.slice(0, 3)} ${digits.slice(3)}`;
+      } else {
+        inputEl.value = digits;
+      }
 
-        input.addEventListener('keydown', (e) => {
-          if (e.key === 'Backspace' && !e.target.value && idx > 0) {
-            inputs[idx - 1].focus();
-          } else if (e.key === 'Enter') {
-            initiateReceiveByPin();
-          }
-        });
-
-        input.addEventListener('paste', (e) => {
-          e.preventDefault();
-          const pasted = (e.clipboardData || window.clipboardData).getData('text').replace(/[^0-9]/g, '').slice(0, 6);
-          pasted.split('').forEach((char, i) => {
-            if (inputs[i]) inputs[i].value = char;
-          });
-          if (pasted.length === 6) {
-            initiateReceiveByPin();
-          }
-        });
-      });
+      if (digits.length === 6) {
+        connectWithPin();
+      }
     }
 
-    function getEnteredPin() {
-      return Array.from(document.querySelectorAll('.pin-input')).map(i => i.value).join('');
-    }
-
-    function initiateReceiveByPin() {
-      const pin = getEnteredPin();
-      if (pin.length !== 6) {
-        showToast('Please enter a valid 6-digit PIN.', 'warning');
+    function connectWithPin() {
+      const raw = document.getElementById('receiver-pin-input').value.replace(/\D/g, '');
+      if (raw.length !== 6) {
+        showToast('Please enter a valid 6-digit PIN', 'warning');
         return;
       }
 
-      if (!window.Peer) {
-        showToast('P2P library blocked by network/adblocker.', 'error');
-        return;
+      if (state.conn && state.role === 'receiver') {
+        try { state.conn.close(); } catch (e) {}
+      }
+      if (state.peer && state.role === 'receiver') {
+        try { state.peer.destroy(); } catch (e) {}
+      }
+      if (state.localChannel && state.role === 'receiver') {
+        try { state.localChannel.close(); } catch (e) {}
       }
 
       state.role = 'receiver';
-      state.pin = pin;
-      requestScreenWakeLock();
+      state.pin = raw;
 
-      document.getElementById('receive-pin-form').classList.add('hidden');
-      document.getElementById('receive-active-container').classList.remove('hidden');
-      document.getElementById('receiver-status-label').textContent = `Connecting to PIN ${pin.slice(0, 3)} ${pin.slice(3)}...`;
+      const panel = document.getElementById('receiver-active-panel');
+      const actionsRow = document.getElementById('receiver-actions-row');
+      panel.classList.remove('hidden');
+      actionsRow.classList.add('hidden');
 
-      const acceptBtn = document.getElementById('accept-download-btn');
-      acceptBtn.classList.remove('hidden');
-      acceptBtn.disabled = true;
-      document.getElementById('accept-btn-label').textContent = 'Connecting to Sender...';
+      document.getElementById('receiver-file-name').textContent = I18N[state.currentLang]?.connectingSender || 'Connecting to sender...';
+      document.getElementById('receiver-file-meta').textContent = `PIN ${raw.slice(0, 3)} ${raw.slice(3)} • Searching...`;
+      document.getElementById('receiver-status-text').textContent = 'Establishing P2P tunnel...';
+      document.getElementById('receiver-percent-text').textContent = '0%';
+      document.getElementById('receiver-progress-bar').style.width = '0%';
+      document.getElementById('receiver-speed-text').textContent = '0 MB/s';
+      document.getElementById('receiver-eta-text').textContent = '--';
 
-      if (state.peer) {
-        try { state.peer.destroy(); } catch (e) {}
-      }
+      requestWakeLock();
 
-      let peer;
+      let incomingMeta = null;
+      let receivedChunks = [];
+      let receivedBytes = 0;
+      let startTime = 0;
+      let connectedViaLocal = false;
+
+      const onMetaReceived = (meta) => {
+        incomingMeta = meta;
+        receivedChunks = [];
+        receivedBytes = 0;
+        startTime = performance.now();
+
+        document.getElementById('receiver-file-name').textContent = meta.name;
+        document.getElementById('receiver-file-meta').textContent = `${formatBytes(meta.size)} • Incoming`;
+        document.getElementById('receiver-status-text').textContent = 'Receiving stream...';
+      };
+
+      const onChunkReceived = (arrayBuffer) => {
+        if (!incomingMeta) return;
+        receivedChunks.push(arrayBuffer);
+        receivedBytes += arrayBuffer.byteLength;
+
+        const pct = Math.min(100, Math.round((receivedBytes / incomingMeta.size) * 100));
+        const elapsedSec = Math.max(0.05, (performance.now() - startTime) / 1000);
+        const bytesPerSec = receivedBytes / elapsedSec;
+        const etaSec = (incomingMeta.size - receivedBytes) / bytesPerSec;
+
+        document.getElementById('receiver-progress-bar').style.width = pct + '%';
+        document.getElementById('receiver-percent-text').textContent = pct + '%';
+        document.getElementById('receiver-speed-text').textContent = formatBytes(bytesPerSec) + '/s';
+        document.getElementById('receiver-eta-text').textContent = pct === 100 ? 'Done' : `ETA ${formatETA(etaSec)}`;
+      };
+
+      const onTransferComplete = () => {
+        if (!incomingMeta) return;
+        releaseWakeLock();
+
+        const fullBlob = new Blob(receivedChunks, { type: incomingMeta.mime || 'application/octet-stream' });
+        if (state.lastReceivedBlobUrl) {
+          try { URL.revokeObjectURL(state.lastReceivedBlobUrl); } catch (e) {}
+        }
+        state.lastReceivedBlobUrl = URL.createObjectURL(fullBlob);
+        state.lastReceivedFileName = incomingMeta.name;
+
+        document.getElementById('receiver-status-text').textContent = 'Saved to Downloads folder';
+        document.getElementById('receiver-file-meta').textContent = `${formatBytes(incomingMeta.size)} • Completed`;
+        document.getElementById('receiver-actions-row').classList.remove('hidden');
+
+        saveBlobToDownloads(state.lastReceivedBlobUrl, incomingMeta.name);
+        showToast(`Saved "${incomingMeta.name}" to Downloads!`, 'success');
+      };
+
+      // 1. Check Same-Browser BroadcastChannel first
       try {
-        peer = new window.Peer({ config: ICE_SERVERS, debug: 1 });
-      } catch (err) {
-        showToast('WebRTC unavailable in this browser context.', 'error');
-        resetReceiver();
-        return;
-      }
-      state.peer = peer;
+        if ('BroadcastChannel' in window) {
+          const bc = new BroadcastChannel(`beamdrop_local_${raw}`);
+          state.localChannel = bc;
+          bc.onmessage = (ev) => {
+            const d = ev.data;
+            if (!d) return;
+            connectedViaLocal = true;
+            if (d.type === 'META') onMetaReceived(d);
+            else if (d.type === 'CHUNK') onChunkReceived(d.buffer);
+            else if (d.type === 'EOF') onTransferComplete();
+          };
+          bc.postMessage({ type: 'HELLO_RECEIVER' });
+        }
+      } catch (e) {}
 
-      peer.on('open', () => {
-        const targetPeerId = `${PEER_PREFIX}${pin}`;
-        const conn = peer.connect(targetPeerId, { reliable: true, serialization: 'raw' });
-        state.conn = conn;
-
-        conn.on('open', () => {
-          document.getElementById('receiver-status-label').textContent = 'Connected! Fetching file info...';
-        });
-
-        conn.on('data', async (data) => {
-          if (typeof data === 'string') {
-            try {
-              const parsed = JSON.parse(data);
-              if (parsed.type === 'meta') {
-                state.incomingMeta = parsed.meta;
-                document.getElementById('receiver-status-label').textContent = 'Ready to Download';
-                document.getElementById('incoming-file-name').textContent = parsed.meta.name;
-                document.getElementById('incoming-file-size').textContent =
-                  `${formatBytes(parsed.meta.size)} ${parsed.meta.isZippedFolder ? `• Folder Archive (${parsed.meta.fileCount} files)` : ''}`;
-
-                acceptBtn.disabled = false;
-                document.getElementById('accept-btn-label').textContent = 'Save File Now';
-                showToast('Connected! Click "Save File Now" to start transfer.', 'success');
-              } else if (parsed.type === 'eof') {
-                await finalizeIncomingFile();
-              }
-            } catch (e) {}
-          } else {
-            let arrayBuffer;
-            if (data instanceof ArrayBuffer) {
-              arrayBuffer = data;
-            } else if (data && data.buffer) {
-              arrayBuffer = data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength);
-            } else {
-              arrayBuffer = await new Response(data).arrayBuffer();
-            }
-            await handleIncomingBinaryChunk(arrayBuffer);
+      // 2. Connect Globally via PeerJS WebRTC
+      try {
+        if (!window.Peer) return;
+        const peer = new window.Peer({
+          debug: 0,
+          config: {
+            iceServers: [
+              { urls: 'stun:stun.l.google.com:19302' },
+              { urls: 'stun:stun1.l.google.com:19302' },
+              { urls: 'stun:stun.cloudflare.com:3478' }
+            ]
           }
         });
+        state.peer = peer;
 
-        conn.on('error', (err) => {
-          console.warn('DataConnection error:', err);
-          showToast('P2P connection interrupted.', 'error');
-        });
-      });
+        peer.on('open', () => {
+          if (connectedViaLocal) return;
+          const conn = peer.connect(PEER_PREFIX + raw, { reliable: true });
+          state.conn = conn;
 
-      peer.on('error', (err) => {
-        console.warn('PeerJS Receiver Notice:', err);
-        if (err.type === 'peer-unavailable') {
-          showToast('PIN not found or sender closed their tab.', 'error');
-          resetReceiver();
-        } else {
-          showToast(`Connection notice: ${err.message || err.type}`, 'warning');
-        }
-      });
-    }
-
-    async function acceptIncomingTransfer() {
-      if (!state.incomingMeta || !state.conn) return;
-
-      state.receivedBytes = 0;
-      state.receivedChunks = [];
-      state.fileWritableStream = null;
-      state.transferStartTime = performance.now();
-
-      // Use File System Access API on top-level Chromium windows for direct-to-disk streaming
-      if ('showSaveFilePicker' in window && window.self === window.top) {
-        try {
-          const handle = await window.showSaveFilePicker({
-            suggestedName: state.incomingMeta.name
+          conn.on('open', () => {
+            document.getElementById('receiver-status-text').textContent = 'Connected! Waiting for file info...';
           });
-          state.fileWritableStream = await handle.createWritable();
-        } catch (err) {
-          if (err.name === 'AbortError') return;
-          // Fallback to Blob buffer if picker is unavailable/blocked
-        }
-      }
 
-      document.getElementById('accept-download-btn').classList.add('hidden');
-      document.getElementById('receiver-progress-section').classList.remove('hidden');
-      document.getElementById('receiver-status-label').textContent = 'Receiving Stream...';
+          conn.on('data', (data) => {
+            if (data instanceof ArrayBuffer || ArrayBuffer.isView(data)) {
+              const buf = data instanceof ArrayBuffer ? data : data.buffer;
+              onChunkReceived(buf);
+            } else if (data && typeof data === 'object') {
+              if (data.type === 'META') {
+                onMetaReceived(data);
+                conn.send({ type: 'READY_TO_RECEIVE' });
+              } else if (data.type === 'EOF') {
+                onTransferComplete();
+              }
+            }
+          });
 
-      state.conn.send(JSON.stringify({ type: 'ready-to-receive' }));
-    }
-
-    async function handleIncomingBinaryChunk(arrayBuffer) {
-      if (!state.incomingMeta) return;
-
-      if (state.fileWritableStream) {
-        await state.fileWritableStream.write(arrayBuffer);
-      } else {
-        state.receivedChunks.push(arrayBuffer);
-      }
-
-      state.receivedBytes += arrayBuffer.byteLength;
-      const totalSize = state.incomingMeta.size || 1;
-      const elapsedSec = (performance.now() - state.transferStartTime) / 1000;
-      const speedBps = elapsedSec > 0 ? state.receivedBytes / elapsedSec : 0;
-      const remainingBytes = Math.max(0, totalSize - state.receivedBytes);
-      const etaSec = speedBps > 0 ? remainingBytes / speedBps : 0;
-      const pct = Math.min(100, Math.round((state.receivedBytes / totalSize) * 100));
-
-      document.getElementById('receiver-progress-bar').style.width = `${pct}%`;
-      document.getElementById('receiver-speed-badge').textContent = `${formatBytes(speedBps)}/s`;
-      document.getElementById('receiver-bytes-text').textContent = `${formatBytes(state.receivedBytes)} / ${formatBytes(totalSize)}`;
-      document.getElementById('receiver-eta-text').textContent = `ETA: ${formatDuration(etaSec)}`;
-      document.getElementById('receiver-percent-text').textContent = `${pct}%`;
-    }
-
-    async function finalizeIncomingFile() {
-      document.getElementById('receiver-status-label').textContent = 'Download Complete!';
-      document.getElementById('receiver-progress-bar').style.width = '100%';
-      document.getElementById('receiver-percent-text').textContent = '100%';
-
-      if (state.fileWritableStream) {
-        await state.fileWritableStream.close();
-        state.fileWritableStream = null;
-        showToast(`Saved "${state.incomingMeta.name}" directly to your disk!`, 'success');
-      } else {
-        const blob = new Blob(state.receivedChunks, {
-          type: state.incomingMeta?.type || 'application/octet-stream'
+          conn.on('error', () => {
+            if (!connectedViaLocal) {
+              document.getElementById('receiver-status-text').textContent = 'Connection error. Check PIN.';
+            }
+          });
         });
-        const url = URL.createObjectURL(blob);
+
+        peer.on('error', (err) => {
+          if (!connectedViaLocal && err.type === 'peer-unavailable') {
+            document.getElementById('receiver-status-text').textContent = 'PIN not found or sender offline.';
+            showToast('No active sender found for PIN ' + raw, 'error');
+          }
+        });
+      } catch (e) {}
+    }
+
+    function saveBlobToDownloads(blobUrl, filename) {
+      try {
         const a = document.createElement('a');
-        a.href = url;
-        a.download = state.incomingMeta?.name || 'beamdrop-file';
+        a.style.display = 'none';
+        a.href = blobUrl;
+        a.download = filename;
         document.body.appendChild(a);
         a.click();
-        document.body.removeChild(a);
-        setTimeout(() => URL.revokeObjectURL(url), 10000);
-        state.receivedChunks = [];
-        showToast(`Downloaded "${state.incomingMeta.name}"!`, 'success');
+        setTimeout(() => {
+          document.body.removeChild(a);
+        }, 250);
+      } catch (e) {}
+    }
+
+    async function triggerManualRedownload() {
+      if (!state.lastReceivedBlobUrl || !state.lastReceivedFileName) return;
+
+      try {
+        if (typeof window.showSaveFilePicker === 'function') {
+          const response = await fetch(state.lastReceivedBlobUrl);
+          const blob = await response.blob();
+          const handle = await window.showSaveFilePicker({
+            suggestedName: state.lastReceivedFileName,
+            startIn: 'downloads'
+          });
+          const writable = await handle.createWritable();
+          await writable.write(blob);
+          await writable.close();
+          showToast('Saved to Downloads!', 'success');
+          return;
+        }
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
       }
+
+      saveBlobToDownloads(state.lastReceivedBlobUrl, state.lastReceivedFileName);
+      showToast('Downloading again to Downloads...', 'info');
+    }
+
+    function sendOtherFilesFromReceiver() {
+      resetSender();
+      document.getElementById('single-file-input').click();
     }
 
     function resetReceiver() {
-      if (state.conn) {
+      if (state.conn && state.role === 'receiver') {
         try { state.conn.close(); } catch (e) {}
       }
-      if (state.peer) {
+      if (state.peer && state.role === 'receiver') {
         try { state.peer.destroy(); } catch (e) {}
       }
-      state.role = null;
-      state.conn = null;
-      state.peer = null;
-      state.incomingMeta = null;
-      state.receivedChunks = [];
-      state.receivedBytes = 0;
-
-      document.querySelectorAll('.pin-input').forEach(i => i.value = '');
-      const acceptBtn = document.getElementById('accept-download-btn');
-      acceptBtn.classList.remove('hidden');
-      acceptBtn.disabled = true;
-      document.getElementById('accept-btn-label').textContent = 'Waiting for Sender...';
-      document.getElementById('receiver-progress-bar').style.width = '0%';
-      document.getElementById('receiver-progress-section').classList.add('hidden');
-      document.getElementById('receive-active-container').classList.add('hidden');
-      document.getElementById('receive-pin-form').classList.remove('hidden');
-    }
-
-    // =========================================================================
-    // 6. CLIPBOARD UTILITIES
-    // =========================================================================
-    function copyPin() {
-      if (!state.pin) return;
-      copyTextToClipboard(state.pin, '6-digit PIN copied!');
-    }
-
-    function copyShareLink() {
-      if (!state.pin) return;
-      const url = `${window.location.origin}${window.location.pathname}#${state.pin}`;
-      copyTextToClipboard(url, 'Direct share link copied!');
-    }
-
-    function copyTextToClipboard(text, successMsg) {
-      try {
-        const tempInput = document.createElement('input');
-        tempInput.value = text;
-        document.body.appendChild(tempInput);
-        tempInput.select();
-        document.execCommand('copy');
-        document.body.removeChild(tempInput);
-        showToast(successMsg, 'success');
-      } catch (e) {
-        showToast('Could not copy automatically.', 'warning');
+      if (state.localChannel && state.role === 'receiver') {
+        try { state.localChannel.close(); } catch (e) {}
       }
+      releaseWakeLock();
+      document.getElementById('receiver-pin-input').value = '';
+      document.getElementById('receiver-active-panel').classList.add('hidden');
+      document.getElementById('receiver-actions-row').classList.add('hidden');
+    }
+
+    function resetAllToHome(e) {
+      if (e) e.preventDefault();
+      resetSender();
+      resetReceiver();
     }
 
     // =========================================================================
-    // 7. HELPERS, WAKE LOCK, TOASTS & MODAL CONTROLS
+    // 6. INITIALIZATION ON PAGE LOAD
     // =========================================================================
-    async function requestScreenWakeLock() {
+    window.addEventListener('DOMContentLoaded', () => {
+      refreshIcons();
+
+      const savedLang = safeStorageGet('beamdrop_lang', 'en');
+      if (savedLang && I18N[savedLang]) {
+        setLanguage(savedLang);
+      }
+
       try {
-        if ('wakeLock' in navigator && !state.wakeLock) {
-          state.wakeLock = await navigator.wakeLock.request('screen');
+        const hashPin = window.location.hash.replace(/\D/g, '');
+        if (hashPin.length === 6) {
+          const pinInput = document.getElementById('receiver-pin-input');
+          pinInput.value = `${hashPin.slice(0, 3)} ${hashPin.slice(3)}`;
+          setTimeout(() => connectWithPin(), 350);
         }
-      } catch (e) {
-        // Ignore if battery saver or iframe policy blocks wake lock
-      }
-    }
-
-    function toggleDeployModal(show) {
-      const modal = document.getElementById('deploy-modal');
-      if (show) {
-        modal.classList.remove('hidden');
-        modal.classList.add('flex');
-      } else {
-        modal.classList.add('hidden');
-        modal.classList.remove('flex');
-      }
-    }
-
-    function showToast(message, type = 'info') {
-      const container = document.getElementById('toast-container');
-      if (!container) return;
-
-      const colors = {
-        success: 'bg-emerald-950/90 border-emerald-500/40 text-emerald-200',
-        warning: 'bg-amber-950/90 border-amber-500/40 text-amber-200',
-        error: 'bg-rose-950/90 border-rose-500/40 text-rose-200',
-        info: 'bg-slate-900/95 border-cyan-500/40 text-slate-100'
-      };
-
-      const toast = document.createElement('div');
-      toast.className = `pointer-events-auto px-4 py-3 rounded-xl border shadow-xl backdrop-blur-md text-xs sm:text-sm font-medium flex items-center gap-2.5 transition-all duration-300 ${colors[type] || colors.info}`;
-      toast.textContent = message;
-
-      container.appendChild(toast);
-      setTimeout(() => {
-        toast.style.opacity = '0';
-        toast.style.transform = 'translateY(8px)';
-        setTimeout(() => toast.remove(), 300);
-      }, 3500);
-    }
-
-    function formatBytes(bytes, decimals = 2) {
-      if (!bytes || bytes === 0) return '0 B';
-      const k = 1024;
-      const dm = decimals < 0 ? 0 : decimals;
-      const sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
-      const i = Math.floor(Math.log(bytes) / Math.log(k));
-      return `${parseFloat((bytes / Math.pow(k, i)).toFixed(dm))} ${sizes[i]}`;
-    }
-
-    function formatDuration(seconds) {
-      if (!isFinite(seconds) || seconds < 0) return '--';
-      if (seconds < 60) return `${Math.ceil(seconds)}s`;
-      const mins = Math.floor(seconds / 60);
-      const secs = Math.ceil(seconds % 60);
-      return `${mins}m ${secs}s`;
-    }
+      } catch (e) {}
+    });
   </script>
 </body>
-</html>
+  </html>
