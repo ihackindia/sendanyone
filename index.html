@@ -27,7 +27,7 @@
   <!-- PeerJS (Global Zero-Server WebRTC Signaling) -->
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 
-  <!-- fflate (Fast Streaming In-Browser ZIP Compression for Folders & Multi-Files) -->
+  <!-- fflate (Streaming In-Browser ZIP Compression for Unlimited Folders & Multi-Files) -->
   <script src="https://unpkg.com/fflate@0.8.2/umd/index.js"></script>
 
   <!-- QRCode.js (Instant Mobile Pairing QR) -->
@@ -48,12 +48,6 @@
       background: #FFFFFF;
       border: 1px solid #E4E4E7;
       box-shadow: 0 4px 24px -4px rgba(24, 24, 27, 0.06), 0 1px 3px rgba(24, 24, 27, 0.04);
-    }
-
-    .pin-input-clean::-webkit-outer-spin-button,
-    .pin-input-clean::-webkit-inner-spin-button {
-      -webkit-appearance: none;
-      margin: 0;
     }
 
     @keyframes pulseSoft {
@@ -84,11 +78,11 @@
         </span>
       </a>
 
-      <!-- Minimal Trust & Network Status Pill -->
-      <div class="flex items-center gap-3">
+      <!-- Trust & Network Engine Status Pill -->
+      <div class="flex items-center gap-2.5">
         <div id="network-pill" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-zinc-100 border border-zinc-200/80 text-xs font-medium text-zinc-600">
           <span id="network-dot" class="w-2 h-2 rounded-full bg-emerald-500"></span>
-          <span id="network-label" data-i18n="netReady">Direct P2P Ready</span>
+          <span id="network-label" data-i18n="netReady">Direct P2P + Relay Ready</span>
         </div>
       </div>
     </div>
@@ -134,7 +128,7 @@
                     Single File / Video
                   </p>
                   <p class="text-[11px] text-zinc-500 mt-0.5" data-i18n="singleFileSub">
-                    Direct stream • 1 item
+                    Direct stream • Unlimited
                   </p>
                 </div>
               </button>
@@ -151,7 +145,7 @@
                     Folder / Multiple
                   </p>
                   <p class="text-[11px] text-zinc-500 mt-0.5" data-i18n="folderMultiSub">
-                    Auto-ZIP • Folder or files
+                    Stream ZIP • Folder or files
                   </p>
                 </div>
               </button>
@@ -198,13 +192,21 @@
             </div>
           </div>
 
-          <!-- STEP 1C: Packaging / Zipping Progress Indicator -->
-          <div id="sender-zipping-card" class="hidden rounded-xl border border-orange-200 bg-orange-50/50 p-4 text-center">
-            <div class="w-10 h-10 rounded-full bg-orange-100 text-orange-600 flex items-center justify-center mx-auto mb-2.5">
-              <i data-lucide="loader-2" class="w-5 h-5 animate-spin"></i>
+          <!-- STEP 1C: Streaming ZIP Packaging Progress Indicator (Zero RAM Bloat) -->
+          <div id="sender-zipping-card" class="hidden rounded-xl border border-orange-200 bg-orange-50/50 p-4 space-y-2.5">
+            <div class="flex items-center gap-3">
+              <div class="w-9 h-9 rounded-full bg-orange-100 text-orange-600 flex items-center justify-center shrink-0">
+                <i data-lucide="loader-2" class="w-5 h-5 animate-spin"></i>
+              </div>
+              <div class="min-w-0 flex-1">
+                <p class="text-sm font-bold text-zinc-900" data-i18n="packagingTitle">Packaging into ZIP...</p>
+                <p id="sender-zipping-status" class="text-xs text-zinc-500 truncate">Streaming directly to disk buffer...</p>
+              </div>
+              <span id="sender-zipping-percent" class="text-xs font-bold text-orange-600">0%</span>
             </div>
-            <p class="text-sm font-bold text-zinc-900" data-i18n="packagingTitle">Packaging into ZIP...</p>
-            <p id="sender-zipping-status" class="text-xs text-zinc-500 mt-0.5">Preparing files in memory</p>
+            <div class="w-full h-1.5 rounded-full bg-orange-100 overflow-hidden">
+              <div id="sender-zipping-bar" class="h-full bg-orange-500 rounded-full transition-all duration-150" style="width: 0%"></div>
+            </div>
           </div>
 
           <!-- STEP 2: Active Sender PIN & Live Stream Panel -->
@@ -231,7 +233,7 @@
               <div class="flex items-center justify-between gap-4">
                 <div>
                   <span class="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-rose-600">
-                    <span class="w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse-soft"></span>
+                    <span id="sender-status-dot" class="w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse-soft"></span>
                     <span id="sender-status-badge" data-i18n="waitingReceiver">Waiting for receiver</span>
                   </span>
                   <div id="sender-pin-display" class="mt-1 text-3xl sm:text-4xl font-extrabold tracking-widest text-zinc-900 font-mono select-all">
@@ -346,7 +348,7 @@
             <!-- Receiver Progress Bar -->
             <div class="space-y-1.5">
               <div class="flex items-center justify-between text-xs">
-                <span id="receiver-status-text" class="font-medium text-zinc-600">Establishing P2P tunnel...</span>
+                <span id="receiver-status-text" class="font-medium text-zinc-600">Negotiating P2P tunnel...</span>
                 <span id="receiver-percent-text" class="font-bold text-orange-600">0%</span>
               </div>
               <div class="w-full h-2 rounded-full bg-zinc-100 overflow-hidden">
@@ -356,6 +358,15 @@
                 <span id="receiver-speed-text">0 MB/s</span>
                 <span id="receiver-eta-text">--</span>
               </div>
+            </div>
+
+            <!-- Connection Retry Button (Shown if ICE/NAT takes long or stalls) -->
+            <div id="receiver-retry-row" class="hidden pt-1">
+              <button type="button" onclick="connectWithPin(true)"
+                      class="w-full py-2 px-3 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-xs font-semibold flex items-center justify-center gap-1.5 shadow-2xs transition">
+                <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                <span data-i18n="retryRelayBtn">Retry via Relay Tunnel</span>
+              </button>
             </div>
 
             <!-- Post-Transfer Receiver Actions: Save/Download Again + Send Other Files -->
@@ -380,7 +391,7 @@
       <div class="lg:col-span-7 space-y-6 lg:pt-4">
         <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-rose-50 border border-rose-200/70 text-rose-600 text-xs font-semibold">
           <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>
-          <span data-i18n="heroBadge">End-to-End Encrypted • Zero Cloud Storage</span>
+          <span data-i18n="heroBadge">End-to-End Encrypted • Disk-Streamed • Zero Cloud Storage</span>
         </div>
 
         <h1 class="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-zinc-900 leading-[1.14]" data-i18n="heroHeadline">
@@ -399,7 +410,7 @@
             </div>
             <h3 class="text-sm font-bold text-zinc-900" data-i18n="feat1Title">Full Bandwidth Speed</h3>
             <p class="text-xs text-zinc-500 mt-1 leading-relaxed" data-i18n="feat1Desc">
-              Streams directly between browsers over WebRTC without server bottlenecks.
+              Streams directly between browsers over WebRTC with automatic TURN relay fallback.
             </p>
           </div>
 
@@ -407,9 +418,9 @@
             <div class="w-9 h-9 rounded-xl bg-orange-50 text-orange-500 flex items-center justify-center mb-3">
               <i data-lucide="folder-archive" class="w-4 h-4"></i>
             </div>
-            <h3 class="text-sm font-bold text-zinc-900" data-i18n="feat2Title">Smart Folder ZIP</h3>
+            <h3 class="text-sm font-bold text-zinc-900" data-i18n="feat2Title">Streaming Folder ZIP</h3>
             <p class="text-xs text-zinc-500 mt-1 leading-relaxed" data-i18n="feat2Desc">
-              Automatically packages folders &amp; multi-file selections into clean ZIP archives.
+              Streams large folders &amp; video bundles into timestamped ZIPs without RAM crashes.
             </p>
           </div>
 
@@ -419,7 +430,7 @@
             </div>
             <h3 class="text-sm font-bold text-zinc-900" data-i18n="feat3Title">Unlimited File Size</h3>
             <p class="text-xs text-zinc-500 mt-1 leading-relaxed" data-i18n="feat3Desc">
-              64 KB on-demand chunk streaming keeps memory low even for 50 GB+ videos.
+              64 KB chunk streaming writes directly to disk so even 50 GB+ transfers stay smooth.
             </p>
           </div>
         </div>
@@ -428,7 +439,7 @@
     </div>
   </main>
 
-  <!-- Bottom Footer with Language Selector (Matching Reference Layout) -->
+  <!-- Bottom Footer with Language Selector -->
   <footer class="w-full bg-zinc-100/90 border-t border-zinc-200 mt-10">
     <div class="max-w-6xl mx-auto px-4 sm:px-6 py-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
       <!-- Left Footer Links & Copyright -->
@@ -480,7 +491,7 @@
           </button>
         </div>
 
-        <!-- Language Trigger Button (Matches Reference Image) -->
+        <!-- Language Trigger Button -->
         <button type="button"
                 onclick="toggleLanguageMenu(event)"
                 class="px-4 py-2.5 rounded-lg bg-white hover:bg-zinc-50 border border-zinc-300 hover:border-zinc-400 text-zinc-800 text-sm font-medium shadow-2xs flex items-center gap-2.5 transition">
@@ -492,26 +503,55 @@
   </footer>
 
   <!-- ===================================================================== -->
-  <!-- APPLICATION LOGIC (Self-Contained, Error-Guarded, Global P2P)         -->
+  <!-- APPLICATION LOGIC: UNLIMITED DISK-STREAMING P2P + TURN RELAY ENGINE   -->
   <!-- ===================================================================== -->
   <script>
     // =========================================================================
-    // 1. SAFE ENVIRONMENT HELPERS & GLOBAL STATE
+    // 1. NETWORK CONFIGURATION (STUN + TURN RELAY FOR WORLDWIDE NAT TRAVERSAL)
     // =========================================================================
-    const PEER_PREFIX = 'beamdrop-p2p-v2-';
-    const CHUNK_SIZE = 65536; // 64 KB chunks for optimal WebRTC throughput & low RAM
-    const MAX_BUFFER_AMOUNT = 8 * 1024 * 1024; // 8 MB backpressure threshold
+    const PEER_PREFIX = 'beamdrop-p2p-v3-';
+    const CHUNK_SIZE = 65536; // 64 KB binary chunks for max WebRTC SCTP throughput
+    const MAX_BUFFER_AMOUNT = 4 * 1024 * 1024; // 4 MB backpressure ceiling
+    const BUFFER_LOW_THRESHOLD = 1 * 1024 * 1024; // Resume at 1 MB
+
+    // Multi-region STUN + OpenRelay TURN servers so mobile hotspots & strict NATs connect reliably
+    const ICE_SERVERS = [
+      { urls: 'stun:stun.l.google.com:19302' },
+      { urls: 'stun:stun1.l.google.com:19302' },
+      { urls: 'stun:stun.cloudflare.com:3478' },
+      {
+        urls: 'turn:openrelay.metered.ca:80',
+        username: 'openrelayproject',
+        credential: 'openrelayproject'
+      },
+      {
+        urls: 'turn:openrelay.metered.ca:443',
+        username: 'openrelayproject',
+        credential: 'openrelayproject'
+      },
+      {
+        urls: 'turn:openrelay.metered.ca:443?transport=tcp',
+        username: 'openrelayproject',
+        credential: 'openrelayproject'
+      }
+    ];
 
     const state = {
       role: null, // 'sender' | 'receiver'
       pin: null,
-      fileToSend: null, // { file: File|Blob, name: string, size: number, type: string }
+      fileToSend: null, // { file: File|Blob, name: string, size: number, type: string, opfsName?: string }
       peer: null,
       conn: null,
       localChannel: null,
+      heartbeatTimer: null,
+      handshakeTimer: null,
+      connectTimeoutTimer: null,
+      isStreaming: false,
       wakeLock: null,
+      lastReceivedFile: null, // Disk-backed File (via OPFS) or Blob
       lastReceivedBlobUrl: null,
       lastReceivedFileName: null,
+      rxOpfsName: null,
       currentLang: 'en'
     };
 
@@ -557,7 +597,7 @@
         toast.style.opacity = '0';
         toast.style.transform = 'translateY(-6px)';
         setTimeout(() => toast.remove(), 220);
-      }, 3200);
+      }, 3400);
     }
 
     function showInfoToast(msg) {
@@ -599,18 +639,46 @@
     }
 
     // =========================================================================
-    // 2. MULTI-LANGUAGE SUPPORT (Footer Language Selector)
+    // 2. ORIGIN PRIVATE FILE SYSTEM (OPFS) DISK BUFFER HELPERS (ZERO RAM BLOAT)
+    // =========================================================================
+    async function createOpfsDiskWriter(prefix) {
+      try {
+        if (!navigator.storage || typeof navigator.storage.getDirectory !== 'function') {
+          return null;
+        }
+        const root = await navigator.storage.getDirectory();
+        const tempName = `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}.tmp`;
+        const handle = await root.getFileHandle(tempName, { create: true });
+        const writable = await handle.createWritable();
+        return { tempName, handle, writable };
+      } catch (e) {
+        return null;
+      }
+    }
+
+    async function removeOpfsTempFile(tempName) {
+      if (!tempName) return;
+      try {
+        if (navigator.storage && typeof navigator.storage.getDirectory === 'function') {
+          const root = await navigator.storage.getDirectory();
+          await root.removeEntry(tempName);
+        }
+      } catch (e) {}
+    }
+
+    // =========================================================================
+    // 3. MULTI-LANGUAGE SUPPORT (Footer Language Selector)
     // =========================================================================
     const I18N = {
       en: {
         label: 'Language',
-        netReady: 'Direct P2P Ready',
+        netReady: 'Direct P2P + Relay Ready',
         sendTitle: 'Send',
         autoZipBadge: 'Auto-ZIP for Folders & Multi-Files',
         singleFileTitle: 'Single File / Video',
-        singleFileSub: 'Direct stream • 1 item',
+        singleFileSub: 'Direct stream • Unlimited',
         folderMultiTitle: 'Folder / Multiple',
-        folderMultiSub: 'Auto-ZIP • Folder or files',
+        folderMultiSub: 'Stream ZIP • Folder or files',
         chooseUploadType: 'Choose what to ZIP & share',
         backBtn: 'Back',
         selectMultiFilesTitle: 'Multiple Files / Videos',
@@ -628,17 +696,18 @@
         savesToDownloads: 'Saves to Downloads',
         inputKeyPlaceholder: 'Input key',
         connectingSender: 'Connecting to sender...',
+        retryRelayBtn: 'Retry via Relay Tunnel',
         downloadAgain: 'Download Again',
         sendOtherFiles: 'Send Other Files',
-        heroBadge: 'End-to-End Encrypted • Zero Cloud Storage',
+        heroBadge: 'End-to-End Encrypted • Disk-Streamed • Zero Cloud Storage',
         heroHeadline: 'Direct browser-to-browser transfer with no size limits.',
         heroSubtext: 'Choose <strong class="text-zinc-900">+ Single File / Video</strong> or <strong class="text-zinc-900">+ Folder / Multiple</strong>, share the 6-digit PIN, and stream directly to the receiver\'s <strong class="text-zinc-900">Downloads</strong> folder at full network speed.',
         feat1Title: 'Full Bandwidth Speed',
-        feat1Desc: 'Streams directly between browsers over WebRTC without server bottlenecks.',
-        feat2Title: 'Smart Folder ZIP',
-        feat2Desc: 'Automatically packages folders & multi-file selections into clean ZIP archives.',
+        feat1Desc: 'Streams directly between browsers over WebRTC with automatic TURN relay fallback.',
+        feat2Title: 'Streaming Folder ZIP',
+        feat2Desc: 'Streams large folders & video bundles into timestamped ZIPs without RAM crashes.',
         feat3Title: 'Unlimited File Size',
-        feat3Desc: '64 KB on-demand chunk streaming keeps memory low even for 50 GB+ videos.',
+        feat3Desc: '64 KB chunk streaming writes directly to disk so even 50 GB+ transfers stay smooth.',
         footerAbout: 'About Us',
         footerPrivacy: 'Privacy Policy',
         footerTerms: 'Terms of Service',
@@ -646,13 +715,13 @@
       },
       hi: {
         label: 'हिन्दी',
-        netReady: 'डायरेक्ट P2P तैयार',
+        netReady: 'डायरेक्ट P2P + रिले तैयार',
         sendTitle: 'भेजें (Send)',
         autoZipBadge: 'फ़ोल्डर और कई फ़ाइलों के लिए ऑटो-ZIP',
         singleFileTitle: 'सिंगल फ़ाइल / वीडियो',
-        singleFileSub: 'डायरेक्ट स्ट्रीम • 1 आइटम',
+        singleFileSub: 'डायरेक्ट स्ट्रीम • अनलिमिटेड',
         folderMultiTitle: 'फ़ोल्डर / एक से अधिक',
-        folderMultiSub: 'ऑटो-ZIP • फ़ोल्डर या फ़ाइलें',
+        folderMultiSub: 'स्ट्रीम ZIP • फ़ोल्डर या फ़ाइलें',
         chooseUploadType: 'ZIP और शेयर करने के लिए चुनें',
         backBtn: 'वापस',
         selectMultiFilesTitle: 'कई फ़ाइलें / वीडियो',
@@ -670,17 +739,18 @@
         savesToDownloads: 'Downloads में सेव होगा',
         inputKeyPlaceholder: 'PIN दर्ज करें',
         connectingSender: 'सेंडर से जुड़ रहा है...',
+        retryRelayBtn: 'रिले टनल से पुनः प्रयास करें',
         downloadAgain: 'फिर से डाउनलोड करें',
         sendOtherFiles: 'अन्य फ़ाइलें भेजें',
-        heroBadge: 'एंड-टू-एंड एन्क्रिप्टेड • ज़ीरो क्लाउड स्टोरेज',
+        heroBadge: 'एंड-टू-एंड एन्क्रिप्टेड • डिस्क-स्ट्रीम्ड • ज़ीरो क्लाउड स्टोरेज',
         heroHeadline: 'बिना किसी साइज लिमिट के सीधा ब्राउज़र-टू-ब्राउज़र ट्रांसफर।',
         heroSubtext: '<strong class="text-zinc-900">+ सिंगल फ़ाइल / वीडियो</strong> या <strong class="text-zinc-900">+ फ़ोल्डर / एक से अधिक</strong> चुनें, 6-अंकों का PIN साझा करें, और सीधे रिसीवर के <strong class="text-zinc-900">Downloads</strong> फ़ोल्डर में भेजें।',
         feat1Title: 'फुल नेटवर्क स्पीड',
-        feat1Desc: 'बिना किसी सर्वर रुकावट के सीधे ब्राउज़र के बीच तेज़ स्ट्रीमिंग।',
-        feat2Title: 'स्मार्ट फ़ोल्डर ZIP',
-        feat2Desc: 'फ़ोल्डर और कई फ़ाइलों को अपने आप ZIP में बदलकर भेजता है।',
+        feat1Desc: 'ऑटोमैटिक TURN रिले सपोर्ट के साथ सीधे ब्राउज़र के बीच तेज़ स्ट्रीमिंग।',
+        feat2Title: 'स्ट्रीमिंग फ़ोल्डर ZIP',
+        feat2Desc: 'बिना RAM क्रैश के बड़े फ़ोल्डर और वीडियो को अपने आप ZIP में बदलता है।',
         feat3Title: 'अनलिमिटेड फ़ाइल साइज',
-        feat3Desc: '50 GB+ वीडियो के लिए भी कम मेमोरी उपयोग के साथ 64 KB चंक स्ट्रीमिंग।',
+        feat3Desc: '64 KB चंक स्ट्रीमिंग सीधे डिस्क पर लिखती है ताकि 50 GB+ ट्रांसफर भी स्मूथ रहे।',
         footerAbout: 'हमारे बारे में',
         footerPrivacy: 'गोपनीयता नीति',
         footerTerms: 'सेवा की शर्तें',
@@ -688,13 +758,13 @@
       },
       mr: {
         label: 'मराठी',
-        netReady: 'डायरेक्ट P2P तयार',
+        netReady: 'डायरेक्ट P2P + रिले तयार',
         sendTitle: 'पाठवा (Send)',
         autoZipBadge: 'फोल्डर आणि अनेक फाईल्ससाठी ऑटो-ZIP',
         singleFileTitle: 'सिंगल फाईल / व्हिडिओ',
-        singleFileSub: 'डायरेक्ट स्ट्रीम • 1 फाईल',
+        singleFileSub: 'डायरेक्ट स्ट्रीम • अमर्यादित',
         folderMultiTitle: 'फोल्डर / अनेक फाईल्स',
-        folderMultiSub: 'ऑटो-ZIP • फोल्डर किंवा फाईल्स',
+        folderMultiSub: 'स्ट्रीम ZIP • फोल्डर किंवा फाईल्स',
         chooseUploadType: 'ZIP करून शेअर करण्यासाठी निवडा',
         backBtn: 'मागे',
         selectMultiFilesTitle: 'अनेक फाईल्स / व्हिडिओ',
@@ -712,17 +782,18 @@
         savesToDownloads: 'Downloads मध्ये सेव्ह होईल',
         inputKeyPlaceholder: '6-अंकी PIN टाका',
         connectingSender: 'सेंडरशी जोडत आहे...',
+        retryRelayBtn: 'रिले टनेलद्वारे पुन्हा प्रयत्न करा',
         downloadAgain: 'पुन्हा डाउनलोड करा',
         sendOtherFiles: 'इतर फाईल्स पाठवा',
-        heroBadge: 'एंड-टू-एंड एन्क्रिप्टेड • झिरो क्लाउड स्टोरेज',
+        heroBadge: 'एंड-टू-एंड एन्क्रिप्टेड • डिस्क-स्ट्रीम्ड • झिरो क्लाउड स्टोरेज',
         heroHeadline: 'कोणत्याही साइज मर्यादेशिवाय थेट ब्राउझर-टू-ब्राउझर ट्रान्सफर.',
         heroSubtext: '<strong class="text-zinc-900">+ सिंगल फाईल / व्हिडिओ</strong> किंवा <strong class="text-zinc-900">+ फोल्डर / अनेक फाईल्स</strong> निवडा, 6-अंकी PIN शेअर करा आणि थेट रिसीव्हरच्या <strong class="text-zinc-900">Downloads</strong> फोल्डरमध्ये पाठवा.',
         feat1Title: 'फुल नेटवर्क स्पीड',
-        feat1Desc: 'कोणत्याही सर्व्हर अडथळ्याशिवाय थेट ब्राउझरमध्ये जलद ट्रान्सफर.',
-        feat2Title: 'स्मार्ट फोल्डर ZIP',
-        feat2Desc: 'फोल्डर आणि अनेक फाईल्स आपोआप ZIP मध्ये रूपांतरित करून पाठवते.',
+        feat1Desc: 'ऑटोमॅटिक TURN रिले सपोर्टसह थेट ब्राउझरमध्ये जलद ट्रान्सफर.',
+        feat2Title: 'स्ट्रीमिंग फोल्डर ZIP',
+        feat2Desc: 'RAM क्रॅश न होता मोठे फोल्डर आणि व्हिडिओ आपोआप ZIP मध्ये रूपांतरित करते.',
         feat3Title: 'अमर्यादित फाईल साइज',
-        feat3Desc: '50 GB+ व्हिडिओंसाठीही कमी मेमरी वापरून 64 KB चंक स्ट्रीमिंग.',
+        feat3Desc: '64 KB चंक स्ट्रीमिंग थेट डिस्कवर सेव्ह होते ज्यामुळे 50 GB+ ट्रान्सफरही स्मूथ राहते.',
         footerAbout: 'आमच्याबद्दल',
         footerPrivacy: 'गोपनीयता धोरण',
         footerTerms: 'सेवा अटी',
@@ -730,13 +801,13 @@
       },
       es: {
         label: 'Español',
-        netReady: 'P2P Directo Listo',
+        netReady: 'P2P Directo + Relay Listo',
         sendTitle: 'Enviar',
         autoZipBadge: 'Auto-ZIP para carpetas y múltiples archivos',
         singleFileTitle: 'Archivo / Video Único',
-        singleFileSub: 'Envío directo • 1 archivo',
+        singleFileSub: 'Envío directo • Ilimitado',
         folderMultiTitle: 'Carpeta / Múltiples',
-        folderMultiSub: 'Auto-ZIP • Carpeta o archivos',
+        folderMultiSub: 'Stream ZIP • Carpeta o archivos',
         chooseUploadType: 'Elige qué comprimir y compartir',
         backBtn: 'Volver',
         selectMultiFilesTitle: 'Múltiples Archivos / Videos',
@@ -754,17 +825,18 @@
         savesToDownloads: 'Guarda en Descargas',
         inputKeyPlaceholder: 'Ingresar clave',
         connectingSender: 'Conectando con el emisor...',
+        retryRelayBtn: 'Reintentar vía Túnel Relay',
         downloadAgain: 'Descargar de Nuevo',
         sendOtherFiles: 'Enviar Otros Archivos',
         heroBadge: 'Cifrado de Extremo a Extremo • Sin Nube',
         heroHeadline: 'Transferencia directa de navegador a navegador sin límites.',
         heroSubtext: 'Elige <strong class="text-zinc-900">+ Archivo / Video Único</strong> o <strong class="text-zinc-900">+ Carpeta / Múltiples</strong>, comparte el PIN de 6 dígitos y transfiere directo a <strong class="text-zinc-900">Descargas</strong>.',
         feat1Title: 'Velocidad Máxima',
-        feat1Desc: 'Transmite directamente entre navegadores mediante WebRTC sin servidores.',
-        feat2Title: 'ZIP Inteligente',
-        feat2Desc: 'Empaqueta carpetas y múltiples archivos en un ZIP automáticamente.',
+        feat1Desc: 'Transmite directamente entre navegadores mediante WebRTC con respaldo TURN.',
+        feat2Title: 'ZIP en Streaming',
+        feat2Desc: 'Empaqueta carpetas pesadas y videos en un ZIP sin agotar la memoria RAM.',
         feat3Title: 'Tamaño Ilimitado',
-        feat3Desc: 'Transmisión en bloques de 64 KB con mínimo uso de memoria.',
+        feat3Desc: 'Bloques de 64 KB escritos directo a disco para transferencias de 50 GB+.',
         footerAbout: 'Sobre Nosotros',
         footerPrivacy: 'Privacidad',
         footerTerms: 'Términos de Servicio',
@@ -772,13 +844,13 @@
       },
       fr: {
         label: 'Français',
-        netReady: 'P2P Direct Prêt',
+        netReady: 'P2P Direct + Relais Prêt',
         sendTitle: 'Envoyer',
         autoZipBadge: 'Auto-ZIP pour dossiers et fichiers multiples',
         singleFileTitle: 'Fichier / Vidéo Unique',
-        singleFileSub: 'Flux direct • 1 élément',
+        singleFileSub: 'Flux direct • Illimité',
         folderMultiTitle: 'Dossier / Multiple',
-        folderMultiSub: 'Auto-ZIP • Dossier ou fichiers',
+        folderMultiSub: 'Stream ZIP • Dossier ou fichiers',
         chooseUploadType: 'Choisissez quoi compresser et partager',
         backBtn: 'Retour',
         selectMultiFilesTitle: 'Plusieurs Fichiers / Vidéos',
@@ -796,17 +868,18 @@
         savesToDownloads: 'Enregistre dans Téléchargements',
         inputKeyPlaceholder: 'Entrer la clé',
         connectingSender: 'Connexion à l’expéditeur...',
+        retryRelayBtn: 'Réessayer via Tunnel Relais',
         downloadAgain: 'Télécharger à Nouveau',
         sendOtherFiles: 'Envoyer d’Autres Fichiers',
         heroBadge: 'Chiffrement de Bout en Bout • Zéro Stockage Cloud',
         heroHeadline: 'Transfert direct de navigateur à navigateur sans limite de taille.',
         heroSubtext: 'Choisissez <strong class="text-zinc-900">+ Fichier / Vidéo Unique</strong> ou <strong class="text-zinc-900">+ Dossier / Multiple</strong>, partagez le code PIN à 6 chiffres et transférez directement vers <strong class="text-zinc-900">Téléchargements</strong>.',
         feat1Title: 'Vitesse Maximale',
-        feat1Desc: 'Diffusion directe entre navigateurs via WebRTC sans goulot d’étranglement.',
-        feat2Title: 'ZIP Intelligent',
-        feat2Desc: 'Compresse automatiquement les dossiers et sélections multiples en ZIP.',
+        feat1Desc: 'Diffusion directe entre navigateurs via WebRTC avec relais TURN automatique.',
+        feat2Title: 'ZIP en Streaming',
+        feat2Desc: 'Compresse les dossiers volumineux en ZIP sans saturer la mémoire RAM.',
         feat3Title: 'Taille Illimitée',
-        feat3Desc: 'Streaming par blocs de 64 Ko pour une faible consommation mémoire.',
+        feat3Desc: 'Écriture directe sur disque par blocs de 64 Ko pour les fichiers de 50 Go+.',
         footerAbout: 'À Propos',
         footerPrivacy: 'Confidentialité',
         footerTerms: 'Conditions d’Utilisation',
@@ -814,13 +887,13 @@
       },
       ja: {
         label: '日本語',
-        netReady: 'ダイレクトP2P準備完了',
+        netReady: 'ダイレクトP2P + リレー準備完了',
         sendTitle: '送信 (Send)',
         autoZipBadge: 'フォルダ・複数ファイル自動ZIP',
         singleFileTitle: '単一ファイル / 動画',
-        singleFileSub: 'ダイレクト送信 • 1件',
+        singleFileSub: 'ダイレクト送信 • 容量無制限',
         folderMultiTitle: 'フォルダ / 複数選択',
-        folderMultiSub: '自動ZIP • フォルダ・複数',
+        folderMultiSub: 'ストリームZIP • フォルダ・複数',
         chooseUploadType: 'ZIP化して共有する形式を選択',
         backBtn: '戻る',
         selectMultiFilesTitle: '複数ファイル / 動画',
@@ -838,17 +911,18 @@
         savesToDownloads: 'ダウンロードフォルダに保存',
         inputKeyPlaceholder: '6桁のキーを入力',
         connectingSender: '送信者に接続中...',
+        retryRelayBtn: 'リレー経由で再試行',
         downloadAgain: '再ダウンロード',
         sendOtherFiles: '他のファイルを送信',
-        heroBadge: 'エンドツーエンド暗号化 • クラウド保存なし',
+        heroBadge: 'エンドツーエンド暗号化 • ディスク直接ストリーミング',
         heroHeadline: '容量無制限のダイレクト・ブラウザ間ファイル転送。',
         heroSubtext: '<strong class="text-zinc-900">+ 単一ファイル / 動画</strong> または <strong class="text-zinc-900">+ フォルダ / 複数選択</strong> を選び、6桁のPINを共有するだけで受信側の<strong class="text-zinc-900">ダウンロード</strong>フォルダへ直接転送します。',
         feat1Title: '最高ネットワーク速度',
-        feat1Desc: 'サーバーを経由せずWebRTCでブラウザ間を直接高速ストリーミング。',
-        feat2Title: 'スマート自動ZIP',
-        feat2Desc: 'フォルダや複数ファイルを自動でZIPアーカイブにまとめて送信。',
+        feat1Desc: 'TURNリレー自動対応のWebRTCでブラウザ間を直接高速ストリーミング。',
+        feat2Title: 'ストリーミングZIP',
+        feat2Desc: '大容量フォルダや動画もメモリ不足を起こさず自動でZIP化して送信。',
         feat3Title: 'ファイルサイズ無制限',
-        feat3Desc: '64KBチャンク分割転送により50GB以上の動画も低メモリで安定送信。',
+        feat3Desc: '64KBチャンクを直接ディスクへ書き込むため50GB以上の動画も安定転送。',
         footerAbout: '概要',
         footerPrivacy: 'プライバシーポリシー',
         footerTerms: '利用規約',
@@ -859,9 +933,7 @@
     function toggleLanguageMenu(event) {
       if (event) event.stopPropagation();
       const menu = document.getElementById('language-menu');
-      if (menu) {
-        menu.classList.toggle('hidden');
-      }
+      if (menu) menu.classList.toggle('hidden');
     }
 
     function setLanguage(lang) {
@@ -915,7 +987,7 @@
     });
 
     // =========================================================================
-    // 3. FILE & FOLDER SELECTION + AUTOMATIC DATE-TIME-RANDOM ZIP PACKAGING
+    // 4. STREAMING ZIP PACKAGING (ZERO RAM BLOAT FOR MULTI-GB FOLDERS)
     // =========================================================================
     function generateDateTimeRandomZipName() {
       const now = new Date();
@@ -928,6 +1000,10 @@
         randomLetters += alphabet.charAt(Math.floor(Math.random() * alphabet.length));
       }
       return `${datePart}_${timePart}_${randomLetters}.zip`;
+    }
+
+    function isAlreadyCompressedExt(filename) {
+      return /\.(mp4|mkv|mov|avi|webm|m4v|jpg|jpeg|png|webp|gif|heic|zip|rar|7z|gz|mp3|aac|m4a|flac|ogg|pdf)$/i.test(filename);
     }
 
     function openBundleChooser() {
@@ -955,7 +1031,7 @@
         prepareSingleFileForSend(files[0]);
       } else {
         const wrapped = files.map(f => ({ file: f, path: f.name }));
-        zipAndPrepareFiles(wrapped);
+        streamZipAndPrepareFiles(wrapped);
       }
     }
 
@@ -968,7 +1044,7 @@
         path: f.webkitRelativePath || f.name
       }));
 
-      zipAndPrepareFiles(wrapped);
+      streamZipAndPrepareFiles(wrapped);
     }
 
     function handleDragOver(e) {
@@ -1011,7 +1087,7 @@
         if (collected.length === 1 && entries.length === 1 && !entries[0].isDirectory) {
           prepareSingleFileForSend(collected[0].file);
         } else if (collected.length > 0) {
-          zipAndPrepareFiles(collected);
+          streamZipAndPrepareFiles(collected);
         }
         return;
       }
@@ -1022,7 +1098,7 @@
         prepareSingleFileForSend(files[0]);
       } else {
         const wrapped = files.map(f => ({ file: f, path: f.name }));
-        zipAndPrepareFiles(wrapped);
+        streamZipAndPrepareFiles(wrapped);
       }
     }
 
@@ -1054,53 +1130,142 @@
       });
     }
 
-    async function zipAndPrepareFiles(fileEntries) {
+    async function streamZipAndPrepareFiles(fileEntries) {
       document.getElementById('sender-dropzone').classList.add('hidden');
       document.getElementById('bundle-chooser-card').classList.add('hidden');
       document.getElementById('sender-zipping-card').classList.remove('hidden');
 
       const statusEl = document.getElementById('sender-zipping-status');
+      const percentEl = document.getElementById('sender-zipping-percent');
+      const barEl = document.getElementById('sender-zipping-bar');
+
+      percentEl.textContent = '0%';
+      barEl.style.width = '0%';
+
+      let opfsObj = null;
+      const fallbackChunks = [];
 
       try {
-        if (!window.fflate || typeof window.fflate.zip !== 'function') {
-          throw new Error('ZIP library unavailable');
+        if (!window.fflate || typeof window.fflate.Zip !== 'function') {
+          throw new Error('ZIP streaming engine unavailable');
         }
 
-        const zipMap = {};
-        for (let i = 0; i < fileEntries.length; i++) {
-          const item = fileEntries[i];
-          statusEl.textContent = `Reading ${i + 1}/${fileEntries.length}: ${item.path}`;
-          const buf = await item.file.arrayBuffer();
-          zipMap[item.path] = new Uint8Array(buf);
-        }
+        const totalInputBytes = fileEntries.reduce((acc, item) => acc + (item.file.size || 0), 0);
+        let processedBytes = 0;
 
-        statusEl.textContent = 'Compressing archive...';
+        // Open disk-backed OPFS writer so even 20GB+ folders never exhaust browser RAM
+        opfsObj = await createOpfsDiskWriter('beamdrop_tx_zip');
+        let writeChain = Promise.resolve();
+        let zipError = null;
+        let zipFinished = false;
 
-        window.fflate.zip(zipMap, { level: 1 }, (err, zippedData) => {
-          document.getElementById('sender-zipping-card').classList.add('hidden');
+        const zipStream = new window.fflate.Zip((err, chunk, final) => {
           if (err) {
-            showToast('Failed to compress archive: ' + err.message, 'error');
-            resetSender();
+            zipError = err;
             return;
           }
-
-          const zipBlob = new Blob([zippedData], { type: 'application/zip' });
-          const zipName = generateDateTimeRandomZipName();
-          prepareSingleFileForSend(zipBlob, zipName);
+          if (chunk && chunk.byteLength > 0) {
+            if (opfsObj && opfsObj.writable) {
+              // Copy chunk buffer before async disk write to avoid pooled buffer reuse issues
+              const copy = new Uint8Array(chunk);
+              writeChain = writeChain.then(() => opfsObj.writable.write(copy));
+            } else {
+              fallbackChunks.push(new Uint8Array(chunk));
+            }
+          }
+          if (final) {
+            zipFinished = true;
+          }
         });
-      } catch (err) {
+
+        const SLICE_SIZE = 512 * 1024; // 512 KB read window keeps RAM under 10 MB
+
+        for (let i = 0; i < fileEntries.length; i++) {
+          if (zipError) throw zipError;
+
+          const item = fileEntries[i];
+          const cleanPath = item.path.replace(/^\/+/, '');
+          statusEl.textContent = `Packaging (${i + 1}/${fileEntries.length}): ${cleanPath}`;
+
+          const entryStream = isAlreadyCompressedExt(cleanPath)
+            ? new window.fflate.ZipPassThrough(cleanPath)
+            : new window.fflate.ZipDeflate(cleanPath, { level: 1 });
+
+          zipStream.add(entryStream);
+
+          const fSize = item.file.size || 0;
+          if (fSize === 0) {
+            entryStream.push(new Uint8Array(0), true);
+          } else {
+            let offset = 0;
+            while (offset < fSize) {
+              if (zipError) throw zipError;
+              const end = Math.min(offset + SLICE_SIZE, fSize);
+              const ab = await item.file.slice(offset, end).arrayBuffer();
+              const isLast = end >= fSize;
+              entryStream.push(new Uint8Array(ab), isLast);
+
+              processedBytes += (end - offset);
+              offset = end;
+
+              if (totalInputBytes > 0) {
+                const pct = Math.min(99, Math.round((processedBytes / totalInputBytes) * 100));
+                percentEl.textContent = pct + '%';
+                barEl.style.width = pct + '%';
+              }
+
+              // Wait periodically for pending disk writes so disk queue stays bounded
+              await writeChain;
+            }
+          }
+        }
+
+        statusEl.textContent = 'Finalizing ZIP archive...';
+        zipStream.end();
+        await writeChain;
+
+        if (zipError) throw zipError;
+
+        const zipName = generateDateTimeRandomZipName();
+        let archiveFileOrBlob = null;
+        let opfsTempName = null;
+
+        if (opfsObj && opfsObj.writable) {
+          await opfsObj.writable.close();
+          archiveFileOrBlob = await opfsObj.handle.getFile();
+          opfsTempName = opfsObj.tempName;
+        } else {
+          archiveFileOrBlob = new Blob(fallbackChunks, { type: 'application/zip' });
+        }
+
+        percentEl.textContent = '100%';
+        barEl.style.width = '100%';
         document.getElementById('sender-zipping-card').classList.add('hidden');
-        showToast('Error preparing ZIP archive.', 'error');
+
+        prepareSingleFileForSend(archiveFileOrBlob, zipName, opfsTempName);
+      } catch (err) {
+        if (opfsObj) {
+          try { await opfsObj.writable.close(); } catch (e) {}
+          await removeOpfsTempFile(opfsObj.tempName);
+        }
+        document.getElementById('sender-zipping-card').classList.add('hidden');
+        showToast('Error packaging ZIP: ' + (err.message || 'Unknown error'), 'error');
         resetSender();
       }
     }
 
-    function prepareSingleFileForSend(fileOrBlob, overrideName) {
+    function prepareSingleFileForSend(fileOrBlob, overrideName, opfsTempName = null) {
       const name = overrideName || fileOrBlob.name || 'shared_file';
       const size = fileOrBlob.size || 0;
       const type = fileOrBlob.type || 'application/octet-stream';
 
-      state.fileToSend = { file: fileOrBlob, name, size, type };
+      state.fileToSend = {
+        file: fileOrBlob,
+        name,
+        size,
+        type,
+        opfsName: opfsTempName
+      };
       startSenderSession();
     }
 
@@ -1113,7 +1278,15 @@
       }
     }
 
-    function resetSender() {
+    function clearSenderTimersAndConnections() {
+      if (state.heartbeatTimer) {
+        clearInterval(state.heartbeatTimer);
+        state.heartbeatTimer = null;
+      }
+      if (state.handshakeTimer) {
+        clearInterval(state.handshakeTimer);
+        state.handshakeTimer = null;
+      }
       if (state.conn) {
         try { state.conn.close(); } catch (e) {}
       }
@@ -1123,14 +1296,23 @@
       if (state.localChannel) {
         try { state.localChannel.close(); } catch (e) {}
       }
+      state.conn = null;
+      state.peer = null;
+      state.localChannel = null;
+      state.isStreaming = false;
+    }
+
+    function resetSender() {
+      const oldOpfsName = state.fileToSend?.opfsName;
+      clearSenderTimersAndConnections();
+      if (oldOpfsName) {
+        removeOpfsTempFile(oldOpfsName);
+      }
 
       releaseWakeLock();
       state.role = null;
       state.pin = null;
       state.fileToSend = null;
-      state.conn = null;
-      state.peer = null;
-      state.localChannel = null;
 
       document.getElementById('single-file-input').value = '';
       document.getElementById('multi-file-input').value = '';
@@ -1144,7 +1326,7 @@
     }
 
     // =========================================================================
-    // 4. GLOBAL ZERO-SERVER SIGNALING & WEBRTC SENDER PIPELINE
+    // 5. GLOBAL SIGNALING & WEBRTC SENDER PIPELINE (TWO-WAY HANDSHAKE)
     // =========================================================================
     function generateSixDigitPin() {
       return Math.floor(100000 + Math.random() * 900000).toString();
@@ -1173,9 +1355,9 @@
 
     function regenerateSenderPin() {
       if (!state.fileToSend) return;
-      if (state.conn) { try { state.conn.close(); } catch (e) {} }
-      if (state.peer) { try { state.peer.destroy(); } catch (e) {} }
-      if (state.localChannel) { try { state.localChannel.close(); } catch (e) {} }
+      clearSenderTimersAndConnections();
+      document.getElementById('sender-transfer-telemetry').classList.add('hidden');
+      document.getElementById('sender-progress-bar').style.width = '0%';
       startSenderSession();
       showToast('Generated new 6-digit PIN', 'info');
     }
@@ -1183,6 +1365,7 @@
     function startSenderSession() {
       if (!state.fileToSend) return;
       state.role = 'sender';
+      state.isStreaming = false;
       const pin = generateSixDigitPin();
       state.pin = pin;
 
@@ -1194,26 +1377,29 @@
       document.getElementById('sender-file-meta').textContent = `${formatBytes(state.fileToSend.size)} • Ready to stream`;
       document.getElementById('sender-pin-display').textContent = `${pin.slice(0, 3)} ${pin.slice(3)}`;
       document.getElementById('sender-status-badge').textContent = I18N[state.currentLang]?.waitingReceiver || 'Waiting for receiver';
+      document.getElementById('sender-status-dot').className = 'w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse-soft';
 
       renderSenderQRCode(pin);
       refreshIcons();
       requestWakeLock();
 
-      // 1. Setup Same-Browser BroadcastChannel Fallback (for instant local tab testing)
+      // 1. Same-Browser BroadcastChannel (Instant local tab testing)
       try {
         if ('BroadcastChannel' in window) {
           const bc = new BroadcastChannel(`beamdrop_local_${pin}`);
           state.localChannel = bc;
           bc.onmessage = (ev) => {
-            if (ev.data && ev.data.type === 'HELLO_RECEIVER') {
+            if (ev.data && ev.data.type === 'HELLO_RECEIVER' && !state.isStreaming) {
+              state.isStreaming = true;
               document.getElementById('sender-status-badge').textContent = 'Receiver connected (Local)';
+              document.getElementById('sender-status-dot').className = 'w-1.5 h-1.5 rounded-full bg-emerald-500';
               streamFileOverBroadcastChannel(bc);
             }
           };
         }
       } catch (e) {}
 
-      // 2. Setup Global PeerJS WebRTC Signaling
+      // 2. Global PeerJS WebRTC Signaling with STUN + TURN + Keep-Alive Heartbeat
       try {
         if (!window.Peer) {
           showToast('WebRTC library loading...', 'warning');
@@ -1223,11 +1409,8 @@
         const peer = new window.Peer(PEER_PREFIX + pin, {
           debug: 0,
           config: {
-            iceServers: [
-              { urls: 'stun:stun.l.google.com:19302' },
-              { urls: 'stun:stun1.l.google.com:19302' },
-              { urls: 'stun:stun.cloudflare.com:3478' }
-            ]
+            iceServers: ICE_SERVERS,
+            iceCandidatePoolSize: 4
           }
         });
 
@@ -1235,37 +1418,97 @@
 
         peer.on('open', () => {
           document.getElementById('network-dot').className = 'w-2 h-2 rounded-full bg-emerald-500';
+
+          // Keep signaling WebSocket alive so PIN never expires while waiting
+          state.heartbeatTimer = setInterval(() => {
+            try {
+              if (peer && !peer.destroyed && peer.socket && peer.socket.send) {
+                peer.socket.send({ type: 'HEARTBEAT' });
+              }
+            } catch (e) {}
+          }, 20000);
         });
 
         peer.on('connection', (conn) => {
           state.conn = conn;
-          document.getElementById('sender-status-badge').textContent = 'Receiver connected';
+          document.getElementById('sender-status-badge').textContent = 'Negotiating tunnel...';
+
+          const sendMetaPacket = () => {
+            if (!conn.open || state.isStreaming) return;
+            try {
+              conn.send(JSON.stringify({
+                type: 'META',
+                name: state.fileToSend.name,
+                size: state.fileToSend.size,
+                mime: state.fileToSend.type
+              }));
+            } catch (e) {}
+          };
 
           conn.on('open', () => {
-            conn.send({
-              type: 'META',
-              name: state.fileToSend.name,
-              size: state.fileToSend.size,
-              mime: state.fileToSend.type
-            });
+            if (conn.dataChannel) {
+              conn.dataChannel.binaryType = 'arraybuffer';
+            }
+            document.getElementById('sender-status-badge').textContent = 'Receiver connected';
+            document.getElementById('sender-status-dot').className = 'w-1.5 h-1.5 rounded-full bg-emerald-500';
+
+            // Send META immediately and retry every 500ms until receiver confirms READY_TO_RECEIVE
+            sendMetaPacket();
+            if (state.handshakeTimer) clearInterval(state.handshakeTimer);
+            state.handshakeTimer = setInterval(sendMetaPacket, 500);
           });
 
-          conn.on('data', (msg) => {
-            if (msg && msg.type === 'READY_TO_RECEIVE') {
+          conn.on('data', (rawMsg) => {
+            let msg = rawMsg;
+            if (typeof rawMsg === 'string') {
+              try { msg = JSON.parse(rawMsg); } catch (e) { return; }
+            }
+            if (!msg || typeof msg !== 'object') return;
+
+            if (msg.type === 'HELLO') {
+              sendMetaPacket();
+            } else if (msg.type === 'READY_TO_RECEIVE' && !state.isStreaming) {
+              if (state.handshakeTimer) {
+                clearInterval(state.handshakeTimer);
+                state.handshakeTimer = null;
+              }
+              state.isStreaming = true;
               streamFileOverDataChannel(conn);
+            } else if (msg.type === 'ACK_COMPLETE') {
+              document.getElementById('sender-status-badge').textContent = 'Delivered to Downloads';
             }
           });
 
+          if (conn.peerConnection) {
+            conn.peerConnection.oniceconnectionstatechange = () => {
+              const iceState = conn.peerConnection.iceConnectionState;
+              if (iceState === 'failed' || iceState === 'disconnected') {
+                if (!state.isStreaming) {
+                  document.getElementById('sender-status-badge').textContent = 'Waiting for receiver';
+                  document.getElementById('sender-status-dot').className = 'w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse-soft';
+                }
+              }
+            };
+          }
+
           conn.on('close', () => {
+            if (state.handshakeTimer) {
+              clearInterval(state.handshakeTimer);
+              state.handshakeTimer = null;
+            }
             releaseWakeLock();
           });
+        });
+
+        peer.on('disconnected', () => {
+          try {
+            if (peer && !peer.destroyed) peer.reconnect();
+          } catch (e) {}
         });
 
         peer.on('error', (err) => {
           if (err.type === 'unavailable-id') {
             regenerateSenderPin();
-          } else {
-            document.getElementById('sender-status-badge').textContent = 'Local/P2P Ready';
           }
         });
       } catch (e) {
@@ -1290,11 +1533,15 @@
 
       let offset = 0;
       const startTime = performance.now();
+      let lastUiUpdate = 0;
 
       try {
         while (offset < totalSize) {
-          if (!conn.open) break;
+          if (!conn.open) {
+            throw new Error('Receiver closed connection');
+          }
 
+          // Strict SCTP buffer flow control so large streams never stall or drop packets
           if (dc && dc.bufferedAmount > MAX_BUFFER_AMOUNT) {
             await new Promise((resolve) => {
               let resolved = false;
@@ -1304,9 +1551,9 @@
                   resolve();
                 }
               };
-              dc.bufferedAmountLowThreshold = MAX_BUFFER_AMOUNT / 2;
+              dc.bufferedAmountLowThreshold = BUFFER_LOW_THRESHOLD;
               dc.onbufferedamountlow = done;
-              setTimeout(done, 40);
+              setTimeout(done, 35);
             });
           }
 
@@ -1316,20 +1563,33 @@
 
           offset += buffer.byteLength;
 
-          const pct = Math.min(100, Math.round((offset / totalSize) * 100));
-          const elapsedSec = Math.max(0.05, (performance.now() - startTime) / 1000);
-          const bytesPerSec = offset / elapsedSec;
-          const remainingBytes = totalSize - offset;
-          const etaSec = remainingBytes / bytesPerSec;
+          const now = performance.now();
+          if (now - lastUiUpdate > 80 || offset >= totalSize) {
+            lastUiUpdate = now;
+            const pct = Math.min(100, Math.round((offset / totalSize) * 100));
+            const elapsedSec = Math.max(0.05, (now - startTime) / 1000);
+            const bytesPerSec = offset / elapsedSec;
+            const remainingBytes = totalSize - offset;
+            const etaSec = remainingBytes / bytesPerSec;
 
-          progressBar.style.width = pct + '%';
-          percentEl.textContent = pct + '%';
-          speedEl.textContent = formatBytes(bytesPerSec) + '/s';
-          etaEl.textContent = pct === 100 ? 'Complete' : `ETA ${formatETA(etaSec)}`;
+            progressBar.style.width = pct + '%';
+            percentEl.textContent = pct + '%';
+            speedEl.textContent = formatBytes(bytesPerSec) + '/s';
+            etaEl.textContent = pct === 100 ? 'Complete' : `ETA ${formatETA(etaSec)}`;
+          }
+        }
+
+        // Wait for SCTP buffer to drain before sending EOF
+        if (dc) {
+          let drainWait = 0;
+          while (dc.bufferedAmount > 0 && conn.open && drainWait < 50) {
+            await new Promise(r => setTimeout(r, 40));
+            drainWait++;
+          }
         }
 
         if (conn.open) {
-          conn.send({ type: 'EOF' });
+          conn.send(JSON.stringify({ type: 'EOF', totalBytes: totalSize }));
           labelEl.textContent = 'Transfer Complete';
           document.getElementById('sender-status-badge').textContent = 'Sent successfully';
           showToast('File delivered directly to receiver!', 'success');
@@ -1337,6 +1597,7 @@
       } catch (err) {
         showToast('Transfer interrupted: ' + err.message, 'error');
       } finally {
+        state.isStreaming = false;
         releaseWakeLock();
       }
     }
@@ -1380,12 +1641,13 @@
         speedEl.textContent = formatBytes(bytesPerSec) + '/s';
         etaEl.textContent = pct === 100 ? 'Complete' : `ETA ${formatETA((totalSize - offset) / bytesPerSec)}`;
 
-        await new Promise(r => setTimeout(r, 2));
+        await new Promise(r => setTimeout(r, 1));
       }
 
       bc.postMessage({ type: 'EOF' });
       labelEl.textContent = 'Transfer Complete';
       document.getElementById('sender-status-badge').textContent = 'Sent successfully';
+      state.isStreaming = false;
       showToast('Transfer completed!', 'success');
     }
 
@@ -1417,7 +1679,7 @@
     }
 
     // =========================================================================
-    // 5. GLOBAL WEBRTC RECEIVER PIPELINE (SAVES TO DOWNLOADS FOLDER)
+    // 6. GLOBAL WEBRTC RECEIVER PIPELINE (DISK-STREAMED TO DOWNLOADS FOLDER)
     // =========================================================================
     function handlePinInput(inputEl) {
       const digits = inputEl.value.replace(/\D/g, '').slice(0, 6);
@@ -1428,17 +1690,19 @@
       }
 
       if (digits.length === 6) {
-        connectWithPin();
+        connectWithPin(false);
       }
     }
 
-    function connectWithPin() {
-      const raw = document.getElementById('receiver-pin-input').value.replace(/\D/g, '');
-      if (raw.length !== 6) {
-        showToast('Please enter a valid 6-digit PIN', 'warning');
-        return;
+    function clearReceiverTimersAndConnections() {
+      if (state.handshakeTimer && state.role === 'receiver') {
+        clearInterval(state.handshakeTimer);
+        state.handshakeTimer = null;
       }
-
+      if (state.connectTimeoutTimer) {
+        clearTimeout(state.connectTimeoutTimer);
+        state.connectTimeoutTimer = null;
+      }
       if (state.conn && state.role === 'receiver') {
         try { state.conn.close(); } catch (e) {}
       }
@@ -1448,18 +1712,32 @@
       if (state.localChannel && state.role === 'receiver') {
         try { state.localChannel.close(); } catch (e) {}
       }
+    }
+
+    function connectWithPin(forceRelay = false) {
+      const raw = document.getElementById('receiver-pin-input').value.replace(/\D/g, '');
+      if (raw.length !== 6) {
+        showToast('Please enter a valid 6-digit PIN', 'warning');
+        return;
+      }
+
+      clearReceiverTimersAndConnections();
 
       state.role = 'receiver';
       state.pin = raw;
 
       const panel = document.getElementById('receiver-active-panel');
       const actionsRow = document.getElementById('receiver-actions-row');
+      const retryRow = document.getElementById('receiver-retry-row');
       panel.classList.remove('hidden');
       actionsRow.classList.add('hidden');
+      retryRow.classList.add('hidden');
 
       document.getElementById('receiver-file-name').textContent = I18N[state.currentLang]?.connectingSender || 'Connecting to sender...';
       document.getElementById('receiver-file-meta').textContent = `PIN ${raw.slice(0, 3)} ${raw.slice(3)} • Searching...`;
-      document.getElementById('receiver-status-text').textContent = 'Establishing P2P tunnel...';
+      document.getElementById('receiver-status-text').textContent = forceRelay
+        ? 'Connecting via TURN Relay tunnel...'
+        : 'Negotiating WebRTC P2P tunnel...';
       document.getElementById('receiver-percent-text').textContent = '0%';
       document.getElementById('receiver-progress-bar').style.width = '0%';
       document.getElementById('receiver-speed-text').textContent = '0 MB/s';
@@ -1468,52 +1746,115 @@
       requestWakeLock();
 
       let incomingMeta = null;
-      let receivedChunks = [];
+      let fallbackChunks = [];
+      let opfsObj = null;
+      let diskWriteQueue = Promise.resolve();
       let receivedBytes = 0;
       let startTime = 0;
+      let lastUiUpdate = 0;
       let connectedViaLocal = false;
+      let tunnelOpened = false;
 
-      const onMetaReceived = (meta) => {
+      // Show retry button if NAT traversal hasn't completed within 10 seconds
+      state.connectTimeoutTimer = setTimeout(() => {
+        if (!tunnelOpened && !connectedViaLocal) {
+          document.getElementById('receiver-status-text').textContent = 'Network firewall delaying P2P — try Relay';
+          retryRow.classList.remove('hidden');
+          refreshIcons();
+        }
+      }, 10000);
+
+      const onMetaReceived = async (meta, replyFn) => {
+        if (incomingMeta) return; // Ignore duplicate META retries
         incomingMeta = meta;
-        receivedChunks = [];
+        fallbackChunks = [];
         receivedBytes = 0;
         startTime = performance.now();
 
+        if (state.connectTimeoutTimer) {
+          clearTimeout(state.connectTimeoutTimer);
+          state.connectTimeoutTimer = null;
+        }
+        retryRow.classList.add('hidden');
+
+        // Clean up any previous OPFS received temp file
+        if (state.rxOpfsName) {
+          await removeOpfsTempFile(state.rxOpfsName);
+          state.rxOpfsName = null;
+        }
+
+        // Open disk-backed OPFS stream so unlimited GB files write straight to disk without RAM limits
+        opfsObj = await createOpfsDiskWriter('beamdrop_rx');
+        if (opfsObj) {
+          state.rxOpfsName = opfsObj.tempName;
+        }
+
         document.getElementById('receiver-file-name').textContent = meta.name;
-        document.getElementById('receiver-file-meta').textContent = `${formatBytes(meta.size)} • Incoming`;
-        document.getElementById('receiver-status-text').textContent = 'Receiving stream...';
+        document.getElementById('receiver-file-meta').textContent = `${formatBytes(meta.size)} • Receiving`;
+        document.getElementById('receiver-status-text').textContent = 'Streaming directly to disk...';
+
+        if (typeof replyFn === 'function') {
+          replyFn();
+        }
       };
 
       const onChunkReceived = (arrayBuffer) => {
         if (!incomingMeta) return;
-        receivedChunks.push(arrayBuffer);
+
+        if (opfsObj && opfsObj.writable) {
+          diskWriteQueue = diskWriteQueue.then(() => opfsObj.writable.write(arrayBuffer));
+        } else {
+          fallbackChunks.push(arrayBuffer);
+        }
+
         receivedBytes += arrayBuffer.byteLength;
 
-        const pct = Math.min(100, Math.round((receivedBytes / incomingMeta.size) * 100));
-        const elapsedSec = Math.max(0.05, (performance.now() - startTime) / 1000);
-        const bytesPerSec = receivedBytes / elapsedSec;
-        const etaSec = (incomingMeta.size - receivedBytes) / bytesPerSec;
+        const now = performance.now();
+        if (now - lastUiUpdate > 80 || receivedBytes >= incomingMeta.size) {
+          lastUiUpdate = now;
+          const pct = Math.min(100, Math.round((receivedBytes / incomingMeta.size) * 100));
+          const elapsedSec = Math.max(0.05, (now - startTime) / 1000);
+          const bytesPerSec = receivedBytes / elapsedSec;
+          const etaSec = (incomingMeta.size - receivedBytes) / bytesPerSec;
 
-        document.getElementById('receiver-progress-bar').style.width = pct + '%';
-        document.getElementById('receiver-percent-text').textContent = pct + '%';
-        document.getElementById('receiver-speed-text').textContent = formatBytes(bytesPerSec) + '/s';
-        document.getElementById('receiver-eta-text').textContent = pct === 100 ? 'Done' : `ETA ${formatETA(etaSec)}`;
+          document.getElementById('receiver-progress-bar').style.width = pct + '%';
+          document.getElementById('receiver-percent-text').textContent = pct + '%';
+          document.getElementById('receiver-speed-text').textContent = formatBytes(bytesPerSec) + '/s';
+          document.getElementById('receiver-eta-text').textContent = pct === 100 ? 'Finalizing...' : `ETA ${formatETA(etaSec)}`;
+        }
       };
 
-      const onTransferComplete = () => {
+      const onTransferComplete = async (ackFn) => {
         if (!incomingMeta) return;
         releaseWakeLock();
 
-        const fullBlob = new Blob(receivedChunks, { type: incomingMeta.mime || 'application/octet-stream' });
+        document.getElementById('receiver-status-text').textContent = 'Saving to Downloads folder...';
+
+        let finalFileOrBlob = null;
+        if (opfsObj && opfsObj.writable) {
+          await diskWriteQueue;
+          await opfsObj.writable.close();
+          finalFileOrBlob = await opfsObj.handle.getFile();
+        } else {
+          finalFileOrBlob = new Blob(fallbackChunks, { type: incomingMeta.mime || 'application/octet-stream' });
+          fallbackChunks = [];
+        }
+
         if (state.lastReceivedBlobUrl) {
           try { URL.revokeObjectURL(state.lastReceivedBlobUrl); } catch (e) {}
         }
-        state.lastReceivedBlobUrl = URL.createObjectURL(fullBlob);
+        state.lastReceivedFile = finalFileOrBlob;
+        state.lastReceivedBlobUrl = URL.createObjectURL(finalFileOrBlob);
         state.lastReceivedFileName = incomingMeta.name;
 
+        document.getElementById('receiver-progress-bar').style.width = '100%';
+        document.getElementById('receiver-percent-text').textContent = '100%';
+        document.getElementById('receiver-eta-text').textContent = 'Done';
         document.getElementById('receiver-status-text').textContent = 'Saved to Downloads folder';
         document.getElementById('receiver-file-meta').textContent = `${formatBytes(incomingMeta.size)} • Completed`;
         document.getElementById('receiver-actions-row').classList.remove('hidden');
+
+        if (typeof ackFn === 'function') ackFn();
 
         saveBlobToDownloads(state.lastReceivedBlobUrl, incomingMeta.name);
         showToast(`Saved "${incomingMeta.name}" to Downloads!`, 'success');
@@ -1524,67 +1865,129 @@
         if ('BroadcastChannel' in window) {
           const bc = new BroadcastChannel(`beamdrop_local_${raw}`);
           state.localChannel = bc;
-          bc.onmessage = (ev) => {
+          bc.onmessage = async (ev) => {
             const d = ev.data;
             if (!d) return;
             connectedViaLocal = true;
-            if (d.type === 'META') onMetaReceived(d);
+            tunnelOpened = true;
+            if (d.type === 'META') await onMetaReceived(d);
             else if (d.type === 'CHUNK') onChunkReceived(d.buffer);
-            else if (d.type === 'EOF') onTransferComplete();
+            else if (d.type === 'EOF') await onTransferComplete();
           };
           bc.postMessage({ type: 'HELLO_RECEIVER' });
         }
       } catch (e) {}
 
-      // 2. Connect Globally via PeerJS WebRTC
+      // 2. Connect Globally via PeerJS WebRTC (Raw Binary Serialization + TURN Support)
       try {
         if (!window.Peer) return;
-        const peer = new window.Peer({
+        const peer = new window.Peer(undefined, {
           debug: 0,
           config: {
-            iceServers: [
-              { urls: 'stun:stun.l.google.com:19302' },
-              { urls: 'stun:stun1.l.google.com:19302' },
-              { urls: 'stun:stun.cloudflare.com:3478' }
-            ]
+            iceServers: ICE_SERVERS,
+            iceTransportPolicy: forceRelay ? 'relay' : 'all',
+            iceCandidatePoolSize: 4
           }
         });
         state.peer = peer;
 
         peer.on('open', () => {
           if (connectedViaLocal) return;
-          const conn = peer.connect(PEER_PREFIX + raw, { reliable: true });
+
+          const conn = peer.connect(PEER_PREFIX + raw, {
+            reliable: true,
+            serialization: 'raw'
+          });
           state.conn = conn;
 
           conn.on('open', () => {
-            document.getElementById('receiver-status-text').textContent = 'Connected! Waiting for file info...';
+            tunnelOpened = true;
+            if (conn.dataChannel) {
+              conn.dataChannel.binaryType = 'arraybuffer';
+            }
+            if (state.connectTimeoutTimer) {
+              clearTimeout(state.connectTimeoutTimer);
+              state.connectTimeoutTimer = null;
+            }
+            retryRow.classList.add('hidden');
+            document.getElementById('receiver-status-text').textContent = 'Tunnel open! Handshaking...';
+
+            // Ping sender with HELLO every 500ms until META arrives
+            const sendHello = () => {
+              if (!conn.open || incomingMeta) return;
+              try {
+                conn.send(JSON.stringify({ type: 'HELLO' }));
+              } catch (e) {}
+            };
+            sendHello();
+            state.handshakeTimer = setInterval(sendHello, 500);
           });
 
-          conn.on('data', (data) => {
-            if (data instanceof ArrayBuffer || ArrayBuffer.isView(data)) {
-              const buf = data instanceof ArrayBuffer ? data : data.buffer;
-              onChunkReceived(buf);
-            } else if (data && typeof data === 'object') {
-              if (data.type === 'META') {
-                onMetaReceived(data);
-                conn.send({ type: 'READY_TO_RECEIVE' });
-              } else if (data.type === 'EOF') {
-                onTransferComplete();
+          conn.on('data', async (data) => {
+            if (data instanceof ArrayBuffer) {
+              onChunkReceived(data);
+            } else if (ArrayBuffer.isView(data)) {
+              onChunkReceived(data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength));
+            } else if (data instanceof Blob) {
+              const ab = await data.arrayBuffer();
+              onChunkReceived(ab);
+            } else if (typeof data === 'string') {
+              let msg = null;
+              try { msg = JSON.parse(data); } catch (e) { return; }
+              if (!msg || typeof msg !== 'object') return;
+
+              if (msg.type === 'META') {
+                if (state.handshakeTimer) {
+                  clearInterval(state.handshakeTimer);
+                  state.handshakeTimer = null;
+                }
+                await onMetaReceived(msg, () => {
+                  try {
+                    conn.send(JSON.stringify({ type: 'READY_TO_RECEIVE' }));
+                  } catch (e) {}
+                });
+              } else if (msg.type === 'EOF') {
+                await onTransferComplete(() => {
+                  try {
+                    conn.send(JSON.stringify({ type: 'ACK_COMPLETE' }));
+                  } catch (e) {}
+                });
               }
             }
           });
 
+          if (conn.peerConnection) {
+            conn.peerConnection.oniceconnectionstatechange = () => {
+              const iceState = conn.peerConnection.iceConnectionState;
+              if (iceState === 'checking' && !tunnelOpened) {
+                document.getElementById('receiver-status-text').textContent = 'Checking P2P / Relay path...';
+              } else if (iceState === 'failed') {
+                document.getElementById('receiver-status-text').textContent = 'Direct P2P blocked by firewall';
+                retryRow.classList.remove('hidden');
+                refreshIcons();
+              }
+            };
+          }
+
           conn.on('error', () => {
-            if (!connectedViaLocal) {
-              document.getElementById('receiver-status-text').textContent = 'Connection error. Check PIN.';
+            if (!connectedViaLocal && !incomingMeta) {
+              document.getElementById('receiver-status-text').textContent = 'Connection error. Try Relay.';
+              retryRow.classList.remove('hidden');
+              refreshIcons();
             }
           });
         });
 
         peer.on('error', (err) => {
-          if (!connectedViaLocal && err.type === 'peer-unavailable') {
-            document.getElementById('receiver-status-text').textContent = 'PIN not found or sender offline.';
-            showToast('No active sender found for PIN ' + raw, 'error');
+          if (!connectedViaLocal) {
+            if (err.type === 'peer-unavailable') {
+              if (state.connectTimeoutTimer) clearTimeout(state.connectTimeoutTimer);
+              document.getElementById('receiver-status-text').textContent = 'PIN not found or sender offline.';
+              showToast('No active sender found for PIN ' + raw, 'error');
+            } else if (!tunnelOpened) {
+              retryRow.classList.remove('hidden');
+              refreshIcons();
+            }
           }
         });
       } catch (e) {}
@@ -1600,7 +2003,7 @@
         a.click();
         setTimeout(() => {
           document.body.removeChild(a);
-        }, 250);
+        }, 300);
       } catch (e) {}
     }
 
@@ -1608,16 +2011,13 @@
       if (!state.lastReceivedBlobUrl || !state.lastReceivedFileName) return;
 
       try {
-        if (typeof window.showSaveFilePicker === 'function') {
-          const response = await fetch(state.lastReceivedBlobUrl);
-          const blob = await response.blob();
+        if (typeof window.showSaveFilePicker === 'function' && state.lastReceivedFile) {
           const handle = await window.showSaveFilePicker({
             suggestedName: state.lastReceivedFileName,
             startIn: 'downloads'
           });
           const writable = await handle.createWritable();
-          await writable.write(blob);
-          await writable.close();
+          await state.lastReceivedFile.stream().pipeTo(writable);
           showToast('Saved to Downloads!', 'success');
           return;
         }
@@ -1635,19 +2035,23 @@
     }
 
     function resetReceiver() {
-      if (state.conn && state.role === 'receiver') {
-        try { state.conn.close(); } catch (e) {}
+      clearReceiverTimersAndConnections();
+      if (state.rxOpfsName) {
+        removeOpfsTempFile(state.rxOpfsName);
+        state.rxOpfsName = null;
       }
-      if (state.peer && state.role === 'receiver') {
-        try { state.peer.destroy(); } catch (e) {}
+      if (state.lastReceivedBlobUrl) {
+        try { URL.revokeObjectURL(state.lastReceivedBlobUrl); } catch (e) {}
+        state.lastReceivedBlobUrl = null;
       }
-      if (state.localChannel && state.role === 'receiver') {
-        try { state.localChannel.close(); } catch (e) {}
-      }
+      state.lastReceivedFile = null;
+      state.lastReceivedFileName = null;
+
       releaseWakeLock();
       document.getElementById('receiver-pin-input').value = '';
       document.getElementById('receiver-active-panel').classList.add('hidden');
       document.getElementById('receiver-actions-row').classList.add('hidden');
+      document.getElementById('receiver-retry-row').classList.add('hidden');
     }
 
     function resetAllToHome(e) {
@@ -1657,7 +2061,7 @@
     }
 
     // =========================================================================
-    // 6. INITIALIZATION ON PAGE LOAD
+    // 7. INITIALIZATION ON PAGE LOAD
     // =========================================================================
     window.addEventListener('DOMContentLoaded', () => {
       refreshIcons();
@@ -1672,10 +2076,10 @@
         if (hashPin.length === 6) {
           const pinInput = document.getElementById('receiver-pin-input');
           pinInput.value = `${hashPin.slice(0, 3)} ${hashPin.slice(3)}`;
-          setTimeout(() => connectWithPin(), 350);
+          setTimeout(() => connectWithPin(false), 350);
         }
       } catch (e) {}
     });
   </script>
 </body>
-  </html>
+</html>
